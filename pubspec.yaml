@@ -5,13 +5,14 @@ version: 1.1.1+7 # flutter build appbundle --release
 
 environment:
   sdk: ^3.8.1
-
+  
+# flutter pub upgrade --major-versions
 dependencies:
   flutter:
     sdk: flutter
-  animate_do: ^4.2.0
-  firebase_core: ^4.10.0
-  firebase_messaging: ^16.2.0 # Notificaciones push de Firebase.
+  animate_do: ^5.4.1
+  firebase_core: ^5.3.0
+  firebase_messaging: ^17.2.0 # Notificaciones push de Firebase.
   flutter_local_notifications: ^22.0.0 # Notificaciones locales.
   fl_chart: ^1.1.1 # Gráficos.
   http: ^1.6.0 # HTTP para hacer peticiones.
@@ -20,7 +21,7 @@ dependencies:
   shared_preferences: ^2.5.4 # Persistencia de preferencias del usuario.
   screenshot: ^3.0.0 # Captura de pantalla para colocar el gráfico en el PDF.
   package_info_plus: ^9.0.1 # Obtener información del paquete.
-  printing: ^5.14.2 # Visualizar, gestionar PDF.
+  printing: ^5.15.1 # Visualizar, gestionar PDF.
   permission_handler: ^12.0.1 # Manejo de permisos.
   pdf: ^3.11.3 # Generar PDF.
   provider: ^6.1.5+1 # Manejo de estados.
@@ -30,16 +31,16 @@ dependencies:
   flutter_secure_storage: ^10.3.1 # Persistencia de datos sensibles.
   share_plus: ^12.0.2 # Compartir archivos.
   path_provider: ^2.1.6 # Obtener rutas temporales para guardar archivos.
-  google_fonts: ^8.2.0
+  google_fonts: ^9.0.0
   internet_connection_checker_plus: ^3.1.1 # Verificar si realmente hay internet.
   connectivity_plus: ^7.3.1
   fluid_progress_indicator: ^1.0.1
   multicast_dns: ^0.3.3+1
-  hugeicons: ^1.2.0
+  hugeicons: ^4.5.0
   skeletonizer: ^3.0.0
   flutter_map: ^8.3.2
   flutter_map_location_marker: ^10.2.0
-  latlong2: ^0.9.1
+  latlong2: ^0.10.1
   geolocator: ^14.0.2
 
 
