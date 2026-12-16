@@ -30,14 +30,10 @@ class BadgeFormat extends StatelessWidget {
             child: Container(
               width: 18,
               height: 18,
-              // El borde simula un espacio invisible alrededor del punto rojo.
-              decoration: BoxDecoration(
+              // Contador de notificaciones sin borde azul.
+              decoration: const BoxDecoration(
                 color: AppColor.error,
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: AppColor.containerContrast,
-                  width: 1.5,
-                ),
               ),
               alignment: Alignment.center,
               // El FittedBox asegura que el texto se escale sin alterar el tamaño del contenedor.

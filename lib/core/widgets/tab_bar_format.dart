@@ -1,4 +1,5 @@
 import 'package:aqua_steward/core/theme/app_border.dart';
+import 'package:aqua_steward/core/theme/app_color.dart';
 import 'package:aqua_steward/core/widgets/text_format.dart';
 import 'package:flutter/material.dart';
 
@@ -19,10 +20,11 @@ class TabBarFormat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        // Color cuando está desactivado (es toda la barra, pero encima se coloca otro para el activado).
-        color: Theme.of(context).colorScheme.inversePrimary,
-        borderRadius: AppBorder.all8,
+        color: AppColor.tonalBg(context),
+        borderRadius: AppBorder.pill,
+        border: Border.all(color: AppColor.tonalBorder(context)),
       ),
       child: Row(
         children: List.generate(
@@ -62,14 +64,16 @@ class _TabItem extends StatelessWidget {
 
     return Expanded(
       child: InkWell(
-        borderRadius: AppBorder.all8,
+        borderRadius: AppBorder.pill,
         onTap: () => onTabSelected(index),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
           decoration: BoxDecoration(
             color: isSelected ? activeColor : Colors.transparent,
-            borderRadius: AppBorder.all8,
+            borderRadius: AppBorder.pill,
           ),
           alignment: Alignment.center,
           child: TextFormat(

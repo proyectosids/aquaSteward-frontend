@@ -1,4 +1,5 @@
 import 'package:aqua_steward/core/theme/app_breakpoint.dart';
+import 'package:aqua_steward/core/theme/app_color.dart';
 import 'package:aqua_steward/core/theme/app_safe.dart';
 import 'package:aqua_steward/core/theme/app_sizedbox.dart';
 import 'package:aqua_steward/core/widgets/responsive_grid.dart';
@@ -141,16 +142,29 @@ class ScaffoldMain extends StatelessWidget {
       ),
     );
 
-    return Scaffold(
+    final hasAncestorScaffold = Scaffold.maybeOf(context) != null;
+    final Widget bodyContent = formKey != null
+        ? Form(key: formKey, child: constrainedBody)
+        : constrainedBody;
+
+    final scaffold = Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: titleAppBar != null
           ? AppBar(title: Text(titleAppBar!), actions: actions)
           : null,
-      body: formKey != null
-          ? Form(key: formKey, child: constrainedBody)
-          : constrainedBody,
+      body: bodyContent,
       extendBody: true,
       // Barra de navegación inferior para navegar entre páginas.
       bottomNavigationBar: bottomNavigationBar,
     );
+
+    // Pinta el degradado opaco en rutas apiladas para evitar transparencias en la transición Cupertino.
+    if (!hasAncestorScaffold) {
+      return DecoratedBox(
+        decoration: BoxDecoration(gradient: AppColor.backgroundGradient(context)),
+        child: scaffold,
+      );
+    }
+    return scaffold;
   }
 }

@@ -1,3 +1,4 @@
+import 'package:aqua_steward/core/theme/app_color.dart';
 import 'package:aqua_steward/core/theme/app_icon.dart';
 import 'package:aqua_steward/core/theme/app_padding.dart';
 import 'package:aqua_steward/core/widgets/button_format.dart';
@@ -17,6 +18,10 @@ class TextFieldFormat extends StatefulWidget {
   final int? maxLines;
   final int? minLines;
   final List<TextInputFormatter>? inputFormatters;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onPaste;
+  final TextCapitalization textCapitalization;
+  final bool isSuccess;
 
   const TextFieldFormat({
     this.focusNode,
@@ -32,6 +37,10 @@ class TextFieldFormat extends StatefulWidget {
     this.maxLines = 1,
     this.minLines,
     this.inputFormatters,
+    this.onChanged,
+    this.onPaste,
+    this.textCapitalization = TextCapitalization.none,
+    this.isSuccess = false,
   });
 
   @override
@@ -40,37 +49,65 @@ class TextFieldFormat extends StatefulWidget {
 
 class _TextFieldFormatState extends State<TextFieldFormat> {
   bool? _obscureText;
+  FocusNode? _internalFocusNode;
+
+  FocusNode get _focusNode =>
+      widget.focusNode ?? (_internalFocusNode ??= FocusNode());
+
+  @override
+  void dispose() {
+    _internalFocusNode?.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isSingleChar = widget.maxLength == 1 && widget.maxLines == 1;
+    if (isSingleChar) {
+      _focusNode.onKeyEvent = (_, event) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.backspace &&
+            (widget.controller?.text.isEmpty ?? true)) {
+          FocusScope.of(context).previousFocus();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      };
+    }
+
     return Padding(
       padding: AppPadding.symmetric8_0,
       child: TextFormField(
-        focusNode: widget.focusNode,
-        // Salta al siguiente campo cuando se presiona Enter.
+        focusNode: _focusNode,
         textInputAction: widget.maxLines == 1
             ? TextInputAction.next
             : TextInputAction.newline,
+        textCapitalization: widget.textCapitalization,
         onChanged: (value) {
-          // Salta si tiene un límite de 1 y no es multilínea.
-          if (widget.maxLength == 1 && widget.maxLines == 1) {
-            FocusScope.of(context).nextFocus();
+          if (isSingleChar && widget.onPaste != null && value.length > 1) {
+            widget.onPaste!(value);
+            return;
           }
+          if (isSingleChar) {
+            if (value.isNotEmpty) {
+              FocusScope.of(context).nextFocus();
+            } else {
+              FocusScope.of(context).previousFocus();
+            }
+          }
+          widget.onChanged?.call(value);
         },
-        // Limita la longitud del texto y aplica formateadores adicionales si se especifican.
         inputFormatters: [
-          LengthLimitingTextInputFormatter(widget.maxLength),
+          if (!(isSingleChar && widget.onPaste != null))
+            LengthLimitingTextInputFormatter(widget.maxLength),
           ...?widget.inputFormatters,
         ],
-        // Centra el texto si no tiene ícono.
-        textAlign: widget.maxLength == 1 ? TextAlign.center : TextAlign.start,
-
+        textAlign: isSingleChar ? TextAlign.center : TextAlign.start,
         validator: widget.validator,
-        // AutovalidateMode para que valide mientras se escribe.
         autovalidateMode: AutovalidateMode.onUserInteraction,
         style: Theme.of(context).textTheme.bodyLarge,
         cursorColor: Theme.of(context).colorScheme.onSurface,
         controller: widget.controller,
-        //Censura el texto cuando se tiene un ícono de contraseña.
         obscureText: widget.icon == AppIcon.password
             ? _obscureText ?? true
             : false,
@@ -78,10 +115,32 @@ class _TextFieldFormatState extends State<TextFieldFormat> {
         maxLines: widget.maxLines,
         minLines: widget.minLines,
         decoration: InputDecoration(
+          filled: widget.isSuccess ? true : null,
+          fillColor: widget.isSuccess
+              ? AppColor.success.withValues(alpha: 0.18)
+              : null,
+          enabledBorder: widget.isSuccess
+              ? OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(
+                    color: AppColor.success,
+                    width: 1.6,
+                  ),
+                )
+              : null,
+          focusedBorder: widget.isSuccess
+              ? OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(
+                    color: AppColor.success,
+                    width: 1.8,
+                  ),
+                )
+              : null,
           prefixIcon: widget.icon != null
               ? Padding(padding: AppPadding.symmetric16_0, child: widget.icon)
               : null,
-          label: Text(widget.labelText ?? ""),
+          labelText: widget.labelText,
           hintText: widget.hintText,
           suffixIcon: widget.icon == AppIcon.password
               ? ButtonFormat(
