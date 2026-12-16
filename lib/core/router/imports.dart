@@ -1,9 +1,10 @@
 // Screens
 export "package:aqua_steward/features/notification/presentation/screens/notification_screen.dart";
+export "package:aqua_steward/features/auth/presentation/screens/auth_flow_screen.dart";
+export "package:aqua_steward/features/auth/presentation/screens/delete_account_screen.dart";
 export "package:aqua_steward/features/auth/presentation/screens/confirmation_screen.dart";
 export "package:aqua_steward/features/auth/presentation/screens/forgot_password_screen.dart";
 export "package:aqua_steward/features/auth/presentation/screens/reset_password_screen.dart";
-export "package:aqua_steward/features/auth/presentation/screens/start_screen.dart";
 export "package:aqua_steward/features/auth/presentation/screens/signin_screen.dart";
 export "package:aqua_steward/features/auth/presentation/screens/signup_screen.dart";
 export "package:aqua_steward/features/team/presentation/screens/members_screen.dart";

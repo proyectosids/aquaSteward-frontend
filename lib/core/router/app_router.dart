@@ -11,6 +11,7 @@ class AppRouter {
   static const String resetPassword = "/reset_password";
   static const String forgotPassword = "/forgot_password";
   static const String confirmation = "/confirmation";
+  static const String deleteAccount = "/delete_account";
 
   // Navegación entre dashboard y perfil.
   static const String mainNavigation = "/main_navigation";
@@ -38,10 +39,11 @@ class AppRouter {
 
   //Rutas del sistema.
   static Map<String, WidgetBuilder> routes = {
-    start: (context) => const StartScreen(),
+    start: (context) => const AuthFlowScreen(),
     // Auth
     signup: (context) => const SignupScreen(),
-    signin: (context) => const SigninScreen(),
+    signin: (context) => const AuthFlowScreen(),
+    deleteAccount: (context) => const DeleteAccountScreen(),
 
     forgotPassword: (context) {
       final args =
