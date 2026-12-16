@@ -4,10 +4,10 @@ import 'package:google_fonts/google_fonts.dart';
 
 class AppText {
   // TEXTOS ESTÁTICOS
-  // Texto para botón general.
+  // Texto para botón general (homologado con botones secundarios y terciarios).
   static final TextStyle button = GoogleFonts.publicSans(
-    fontSize: 18,
-    fontWeight: FontWeight.bold,
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
     color: AppColor.white,
   );
   // Texto de cuerpo (encima de color azulado).

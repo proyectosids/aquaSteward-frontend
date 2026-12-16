@@ -1,7 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
-// Clase para aplicar la animación globalmente a las rutas con pushNamed o pushReplacementNamed.
+// Transición lateral opaca estilo Cupertino para rutas apiladas.
 class AppNavigator extends PageTransitionsBuilder {
+  const AppNavigator();
+
   @override
   Widget buildTransitions<T>(
     PageRoute<T> route,
@@ -10,7 +12,12 @@ class AppNavigator extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    // Retorna una transición de desvanecimiento.
-    return FadeTransition(opacity: animation, child: child);
+    return const CupertinoPageTransitionsBuilder().buildTransitions(
+      route,
+      context,
+      animation,
+      secondaryAnimation,
+      child,
+    );
   }
 }

@@ -1,9 +1,11 @@
 import 'package:aqua_steward/core/network/network_validator.dart';
 import 'package:aqua_steward/core/router/app_router.dart';
 import 'package:aqua_steward/core/storage/session_storage.dart';
+import 'package:aqua_steward/core/theme/app_color.dart';
 import 'package:aqua_steward/core/theme/app_theme.dart';
 import 'package:aqua_steward/core/storage/language_storage.dart';
 import 'package:aqua_steward/core/storage/theme_storage.dart';
+import 'package:aqua_steward/core/widgets/theme_reveal_overlay.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -61,6 +63,20 @@ Future<void> main() async {
       initialRoute: initialRoute,
     ),
   );
+}
+
+// Evita la deformación elástica del contenido manteniendo un rebote suave.
+class _SmoothScrollBehavior extends MaterialScrollBehavior {
+  const _SmoothScrollBehavior();
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const BouncingScrollPhysics();
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) => child;
 }
 
 class MainApp extends StatefulWidget {
@@ -186,45 +202,76 @@ class _MainAppState extends State<MainApp> {
         ChangeNotifierProvider.value(value: _teamProvider),
       ],
       // Se consume el tema y el idioma para configurar la app.
-      child: Consumer2<ThemeStorage, LanguageStorage>(
-        builder: (context, themeStorage, languageStorage, _) => MaterialApp(
-          // Permite controlar naveación desde cualquier parte sin BuildContext.
-          navigatorKey: SessionStorage.navigatorKey,
-          // Define el nombre de la app al abrir aplicaciones recientes.
-          title: "AquaSteward",
-          //Desactiva el banner de depuración.
-          debugShowCheckedModeBanner: false,
-          // Temas de la app.
-          theme: AppTheme.lightTheme,
-          darkTheme: AppTheme.darkTheme,
-          // Modo de tema actual de la app.
-          themeMode: themeStorage.themeMode,
+      child: ThemeRevealOverlay(
+        child: Consumer2<ThemeStorage, LanguageStorage>(
+          builder: (context, themeStorage, languageStorage, _) => MaterialApp(
+            // Permite controlar navegación desde cualquier parte sin BuildContext.
+            navigatorKey: SessionStorage.navigatorKey,
+            // Define el nombre de la app al abrir aplicaciones recientes.
+            title: "AquaSteward",
+            // Desactiva el banner de depuración.
+            debugShowCheckedModeBanner: false,
+            scrollBehavior: const _SmoothScrollBehavior(),
+            // Temas de la app.
+            theme: AppTheme.lightTheme,
+            darkTheme: AppTheme.darkTheme,
+            // Modo de tema actual de la app.
+            themeMode: themeStorage.themeMode,
 
-          // Se usa el idioma configurado.
-          locale: languageStorage.locale,
-          localizationsDelegates: const [
-            AppLocalizations.delegate,
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: AppLocalizations.supportedLocales,
+            // Se usa el idioma configurado.
+            locale: languageStorage.locale,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
 
-          initialRoute: widget.initialRoute,
-          routes: AppRouter.routes,
-          // Se limita el escalado de texto globalmente sin reconstruir MaterialApp al abrir teclado.
-          builder: (context, child) {
-            final query = MediaQuery.of(context);
-            return MediaQuery(
-              data: query.copyWith(
-                textScaler: query.textScaler.clamp(
-                  minScaleFactor: 0.8,
-                  maxScaleFactor: 1.15,
+            initialRoute: widget.initialRoute,
+            routes: AppRouter.routes,
+            // Fondo ambiental global y escalado de texto seguro sin reconstruir MaterialApp.
+            builder: (context, child) {
+              final query = MediaQuery.of(context);
+              final isDark = Theme.of(context).brightness == Brightness.dark;
+              return MediaQuery(
+                data: query.copyWith(
+                  textScaler: query.textScaler.clamp(
+                    minScaleFactor: 0.8,
+                    maxScaleFactor: 1.15,
+                  ),
                 ),
-              ),
-              child: NetworkValidator(screen: child!),
-            );
-          },
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: AppColor.backgroundGradient(context),
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: RadialGradient(
+                                center: const Alignment(0.85, -0.75),
+                                radius: 1.1,
+                                colors: [
+                                  AppColor.accent.withValues(
+                                    alpha: isDark ? 0.08 : 0.04,
+                                  ),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      NetworkValidator(screen: child ?? const SizedBox.shrink()),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
         ),
       ),
     );

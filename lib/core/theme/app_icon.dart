@@ -179,9 +179,9 @@ class AppIcon {
   static const Widget addChart = HugeIcon(
     icon: HugeIcons.strokeRoundedAnalytics01,
   );
-  static Widget pdf({BuildContext? context}) => HugeIcon(
+  static Widget pdf({BuildContext? context, Color? color}) => HugeIcon(
     icon: HugeIcons.strokeRoundedPdf02,
-    color: Theme.of(context!).colorScheme.onSurface,
+    color: color ?? Theme.of(context!).colorScheme.onSurface,
   );
   static Widget csv({BuildContext? context}) => HugeIcon(
     icon: HugeIcons.strokeRoundedCsv02,
@@ -192,6 +192,9 @@ class AppIcon {
   static Widget arrowRight({Color? color}) => HugeIcon(
     icon: HugeIcons.strokeRoundedArrowRight01,
     color: color ?? AppColor.error,
+  );
+  static const Widget arrowDown = HugeIcon(
+    icon: HugeIcons.strokeRoundedArrowDown01,
   );
 
   // Icono de ubicación
