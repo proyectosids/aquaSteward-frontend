@@ -1,11 +1,17 @@
+import 'package:aqua_steward/core/error/result_handler.dart';
 import 'package:aqua_steward/core/extensions/l10n_extensions.dart';
 import 'package:aqua_steward/core/extensions/to_clean_string.dart';
+import 'package:aqua_steward/core/permissions/app_permission.dart';
+import 'package:aqua_steward/core/router/app_router.dart';
 import 'package:aqua_steward/core/theme/app_breakpoint.dart';
 import 'package:aqua_steward/core/theme/app_color.dart';
+import 'package:aqua_steward/core/theme/app_icon.dart';
 import 'package:aqua_steward/core/theme/app_padding.dart';
 import 'package:aqua_steward/core/theme/app_sizedbox.dart';
 import 'package:aqua_steward/core/utils/permission_service.dart';
+import 'package:aqua_steward/core/widgets/button_format.dart';
 import 'package:aqua_steward/core/widgets/container_formart.dart';
+import 'package:aqua_steward/core/widgets/dialog_emergent.dart';
 import 'package:aqua_steward/core/widgets/filter_chip_format.dart';
 import 'package:aqua_steward/core/widgets/linea_chart.dart';
 import 'package:aqua_steward/core/widgets/scaffold_main.dart';
@@ -14,9 +20,12 @@ import 'package:aqua_steward/core/widgets/text_format.dart';
 import 'package:aqua_steward/features/deposit/domain/entities/deposit.dart';
 import 'package:aqua_steward/features/deposit/domain/entities/deposit_snapshot.dart';
 import 'package:aqua_steward/features/deposit/presentation/providers/deposit_provider.dart';
-import 'package:aqua_steward/features/reading/presentation/widgets/deposit_menu_button.dart';
+import 'package:aqua_steward/features/reading/presentation/screens/reports_screen.dart';
+import 'package:aqua_steward/features/reading/presentation/widgets/dialog_export_csv.dart';
 import 'package:aqua_steward/features/reading/presentation/widgets/map_deposit.dart';
 import 'package:aqua_steward/features/reading/presentation/widgets/state_parameters.dart';
+import 'package:aqua_steward/features/team/presentation/providers/team_provider.dart';
+import 'package:aqua_steward/features/team/presentation/screens/members_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -85,16 +94,64 @@ class _DetailScreenState extends State<DetailScreen> {
         ? _selectedSensorIndex
         : activeIndices.first;
 
+    final role = deposit.role ?? "analyst";
+    final targetDepositId = deposit.id ?? "";
+    final canDelete = RolePermissions.has(role, AppPermission.deleteDeposit);
+
     return ScaffoldMain(
       titleAppBar: title,
       actions: [
-        DepositMenuButton(
-          deposit: deposit,
-          onDepositDeleted: () => Navigator.pop(context),
-          onDepositLeft: () => Navigator.pop(context),
-        ),
+        if (canDelete || role != "owner")
+          IconButton(
+            tooltip: canDelete
+                ? context.l10n.comun_eliminar
+                : context.l10n.comun_abandonar,
+            icon: AppIcon.deleteOutline,
+            onPressed: () => DialogEmergent(
+              isDanger: true,
+              title: canDelete
+                  ? context.l10n.dialogo_eliminar_deposito_titulo
+                  : context.l10n.dialogo_abandonar_equipo_titulo,
+              content: TextFormat(
+                text: canDelete
+                    ? context.l10n.dialogo_eliminar_deposito
+                    : context.l10n.dialogo_abandonar_equipo,
+                context: context,
+                type: "body",
+              ),
+              onPressed: () async {
+                Navigator.pop(context);
+                if (canDelete) {
+                  final result = await context
+                      .read<DepositProvider>()
+                      .deleteDeposit(depositId: targetDepositId);
+                  if (!context.mounted) return;
+                  context.processResult(
+                    result,
+                    successMessage: context.l10n.snackbar_deposito_eliminado,
+                  );
+                  if (result.isSuccess) Navigator.pop(context);
+                } else {
+                  final result = await context
+                      .read<TeamProvider>()
+                      .leaveDeposit(depositId: targetDepositId);
+                  if (!context.mounted) return;
+                  context.processResult(
+                    result,
+                    successMessage: context.l10n.snackbar_abandonar_deposito,
+                  );
+                  if (result.isSuccess) {
+                    context.read<DepositProvider>().getDeposits();
+                    Navigator.pop(context);
+                  }
+                }
+              },
+            ).show(context),
+          ),
       ],
       children: [
+        _buildTopActions(context, deposit),
+        AppSizedBox.height12,
         if (isTablet)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -133,6 +190,40 @@ class _DetailScreenState extends State<DetailScreen> {
     );
   }
 
+  // Botones superiores de gestión del depósito usando ButtonFormat.
+  Widget _buildTopActions(BuildContext context, Deposit deposit) {
+    final role = deposit.role ?? "analyst";
+    final depositId = deposit.id ?? "";
+    final canEdit = RolePermissions.has(role, AppPermission.editDeposit);
+
+    return Row(
+      children: [
+        Expanded(
+          child: ButtonFormat.secondary(
+            icon: AppIcon.groups2Outlined(context: context),
+            label: context.l10n.comun_miembros,
+            onPressed: () =>
+                MembersScreen.showSheet(context, depositId: depositId),
+          ),
+        ),
+        if (canEdit) ...[
+          AppSizedBox.width8,
+          Expanded(
+            child: ButtonFormat.secondary(
+              icon: AppIcon.edit(context: context),
+              label: context.l10n.comun_deposito,
+              onPressed: () => Navigator.pushNamed(
+                context,
+                AppRouter.depositScreen,
+                arguments: {"deposit": deposit},
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   // Sección con el mapa interactivo y coordenadas del depósito
   Widget _buildLocationSection(
     BuildContext context, {
@@ -153,32 +244,16 @@ class _DetailScreenState extends State<DetailScreen> {
           type: "subtitle",
           alignCenter: true,
         ),
-        ContainerFormat(
-          children: [
-            AppSizedBox.height8,
-            SizedBox(
-              height: isTablet ? 340 : 220,
-              width: double.infinity,
-              child: MapDeposit(
-                mapController: _mapController,
-                depositLocation: location,
-                depositName: deposit.name ?? "",
-                interactive: true,
-                showUserLocation: true,
-              ),
-            ),
-            AppSizedBox.height8,
-            if (hasCoordinates)
-              Padding(
-                padding: AppPadding.symmetric0_8,
-                child: TextFormat(
-                  text:
-                      "${deposit.latitude!.toStringAsFixed(4)}, ${deposit.longitude!.toStringAsFixed(4)}",
-                  context: context,
-                  type: "bodySecondary",
-                ),
-              ),
-          ],
+        SizedBox(
+          height: isTablet ? 340 : 220,
+          width: double.infinity,
+          child: MapDeposit(
+            mapController: _mapController,
+            depositLocation: location,
+            depositName: deposit.name ?? "",
+            interactive: true,
+            showUserLocation: true,
+          ),
         ),
       ],
     );
@@ -248,6 +323,12 @@ class _DetailScreenState extends State<DetailScreen> {
     final rangeMin = sensor?.minValue?.toCleanString();
     final rangeMax = sensor?.maxValue?.toCleanString();
     final stateText = StateParameters.show(context, currentValue, unit);
+    final volumeText = snapshot.currentVolumeLiters != null
+        ? "${snapshot.currentVolumeLiters!.toCleanString()} L"
+        : "-- L";
+    final statusColor = snapshot.isOutOfRange(index)
+        ? AppColor.warning
+        : AppColor.success;
 
     final filters = [
       ("Dia", context.l10n.detalles_diario),
@@ -270,7 +351,9 @@ class _DetailScreenState extends State<DetailScreen> {
                   ),
                   TextFormat(
                     alignCenter: true,
-                    text: "${currentValue.toCleanString()} $unit",
+                    text: unit == "%"
+                        ? "${currentValue.toCleanString()} % ($volumeText)"
+                        : "${currentValue.toCleanString()} $unit",
                     context: context,
                     type: "titleSmall",
                   ),
@@ -288,11 +371,28 @@ class _DetailScreenState extends State<DetailScreen> {
                       context: context,
                       type: "body",
                     ),
-                    TextFormat(
-                      alignCenter: true,
-                      text: stateText,
-                      context: context,
-                      type: "titleSmall",
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: statusColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: TextFormat(
+                            alignCenter: true,
+                            text: stateText,
+                            context: context,
+                            type: "titleSmall",
+                          ),
+                        ),
+                      ],
                     ),
                   ] else ...[
                     TextFormat(
@@ -369,6 +469,33 @@ class _DetailScreenState extends State<DetailScreen> {
           maxY: snapshot.chartMaxAt(index),
           unit: unit,
           selectedFilter: _selectedFilter,
+        ),
+        AppSizedBox.height12,
+        Row(
+          children: [
+            Expanded(
+              child: ButtonFormat.secondary(
+                icon: AppIcon.csv(context: context),
+                label: context.l10n.comun_exportar,
+                onPressed: () => DialogExportCsv.show(
+                  context: context,
+                  deposit: snapshot.deposit,
+                ),
+              ),
+            ),
+            AppSizedBox.width8,
+            Expanded(
+              child: ButtonFormat(
+                padding: EdgeInsets.zero,
+                icon: AppIcon.pdf(color: AppColor.white),
+                label: context.l10n.comun_generar,
+                onConfirm: () => ReportsScreen.showSheet(
+                  context,
+                  deposit: snapshot.deposit,
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );

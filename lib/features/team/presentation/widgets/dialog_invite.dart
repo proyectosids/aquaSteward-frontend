@@ -1,90 +1,102 @@
 import 'package:aqua_steward/core/error/result_handler.dart';
 import 'package:aqua_steward/core/extensions/l10n_extensions.dart';
 import 'package:aqua_steward/core/theme/app_icon.dart';
+import 'package:aqua_steward/core/theme/app_padding.dart';
 import 'package:aqua_steward/core/theme/app_sizedbox.dart';
 import 'package:aqua_steward/core/utils/app_validators.dart';
-import 'package:aqua_steward/core/widgets/container_list_tile.dart';
-import 'package:aqua_steward/core/widgets/dialog_emergent.dart';
-import 'package:aqua_steward/core/widgets/menu_button_format.dart';
+import 'package:aqua_steward/core/widgets/bottom_sheet_format.dart';
+import 'package:aqua_steward/core/widgets/button_format.dart';
+import 'package:aqua_steward/core/widgets/dropdown_format.dart';
 import 'package:aqua_steward/core/widgets/text_field_format.dart';
 import 'package:aqua_steward/core/widgets/text_format.dart';
 import 'package:aqua_steward/features/team/presentation/providers/team_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-// Diálogo modal para invitar a un nuevo miembro al equipo del depósito.
+// Hoja modal inferior para invitar a un nuevo miembro al equipo del depósito.
 class DialogInvite {
   static void show({required BuildContext context, required String depositId}) {
     final formKey = GlobalKey<FormState>();
     final emailController = TextEditingController();
     String selectedRole = "analyst";
+    bool isLoading = false;
 
-    DialogEmergent(
-      formKey: formKey,
-      title: context.l10n.comun_miembros,
-      onPressed: () async {
-        final provider = context.read<TeamProvider>();
-        final result = await provider.inviteMember(
-          depositId: depositId,
-          email: emailController.text,
-          role: selectedRole,
-        );
-
-        if (!context.mounted) return;
-        Navigator.pop(context);
-        context.processResult(
-          result,
-          successMessage: context.l10n.snackbar_miembro_invitado_exitoso,
-        );
-      },
-      content: StatefulBuilder(
-        builder: (dialogCtx, setDialogState) => Form(
+    BottomSheetFormat.content(
+      StatefulBuilder(
+        builder: (sheetCtx, setSheetState) => Form(
           key: formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextFormat(
-                text: dialogCtx.l10n.miembros_ingresar_correo,
-                context: dialogCtx,
+                text: sheetCtx.l10n.miembros_ingresar_correo,
+                context: sheetCtx,
                 type: "bodySecondary",
               ),
               AppSizedBox.height12,
               TextFieldFormat(
-                labelText: dialogCtx.l10n.auth_correo,
+                labelText: sheetCtx.l10n.auth_correo,
                 icon: AppIcon.emailOutlined,
                 keyboardType: TextInputType.emailAddress,
                 controller: emailController,
                 maxLength: 40,
-                validator: (val) => AppValidators.validateEmail(dialogCtx, val),
+                validator: (val) => AppValidators.validateEmail(sheetCtx, val),
               ),
               AppSizedBox.height12,
-              // Selector de rol.
-              MenuButtonFormat(
-                items: [
-                  MenuItemModel(
-                    value: "analyst",
-                    icon: AppIcon.personOutlined(context: dialogCtx),
-                    text: dialogCtx.l10n.miembros_rol_analista,
-                  ),
-                  MenuItemModel(
-                    value: "admin",
-                    icon: AppIcon.personOutlined(context: dialogCtx),
-                    text: dialogCtx.l10n.miembros_rol_admin,
-                  ),
-                ],
-                onSelected: (value) {
-                  setDialogState(() => selectedRole = value);
-                },
-                child: ContainerListTile(
-                  title: selectedRole == "admin"
-                      ? dialogCtx.l10n.miembros_rol_admin
-                      : dialogCtx.l10n.miembros_rol_analista,
+              Padding(
+                padding: AppPadding.symmetric8_0,
+                child: DropdownFormat<String>(
+                  value: selectedRole,
+                  prefixIcon: AppIcon.personOutlined(context: sheetCtx),
+                  items: [
+                    DropdownMenuItem(
+                      value: "analyst",
+                      child: Text(sheetCtx.l10n.miembros_rol_analista),
+                    ),
+                    DropdownMenuItem(
+                      value: "admin",
+                      child: Text(sheetCtx.l10n.miembros_rol_admin),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setSheetState(() => selectedRole = value);
+                    }
+                  },
                 ),
+              ),
+              AppSizedBox.height12,
+              ButtonFormat(
+                padding: EdgeInsets.zero,
+                formKey: formKey,
+                isLoading: isLoading,
+                label: sheetCtx.l10n.comun_confirmar,
+                onConfirm: () async {
+                  setSheetState(() => isLoading = true);
+                  final provider = context.read<TeamProvider>();
+                  final result = await provider.inviteMember(
+                    depositId: depositId,
+                    email: emailController.text,
+                    role: selectedRole,
+                  );
+
+                  if (!sheetCtx.mounted) return;
+                  setSheetState(() => isLoading = false);
+                  Navigator.pop(sheetCtx);
+                  if (!context.mounted) return;
+                  context.processResult(
+                    result,
+                    successMessage:
+                        context.l10n.snackbar_miembro_invitado_exitoso,
+                  );
+                },
               ),
             ],
           ),
         ),
       ),
+      title: context.l10n.miembros_agregar_titulo,
     ).show(context);
   }
 }

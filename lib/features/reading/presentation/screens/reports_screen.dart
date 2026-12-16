@@ -2,12 +2,12 @@ import 'package:aqua_steward/core/router/app_router.dart';
 import 'package:aqua_steward/core/theme/app_color.dart';
 import 'package:aqua_steward/core/theme/app_icon.dart';
 import 'package:aqua_steward/core/theme/app_sizedbox.dart';
+import 'package:aqua_steward/core/widgets/bottom_sheet_format.dart';
 import 'package:aqua_steward/core/widgets/button_format.dart';
 import 'package:aqua_steward/core/widgets/container_formart.dart';
-import 'package:aqua_steward/core/widgets/container_list_tile.dart';
+import 'package:aqua_steward/core/widgets/dropdown_format.dart';
 import 'package:aqua_steward/core/widgets/linea_chart.dart';
 import 'package:aqua_steward/core/widgets/list_view_format.dart';
-import 'package:aqua_steward/core/widgets/menu_button_format.dart';
 import 'package:aqua_steward/core/widgets/scaffold_main.dart';
 import 'package:aqua_steward/core/widgets/switch_format.dart';
 import 'package:aqua_steward/core/widgets/text_format.dart';
@@ -27,8 +27,16 @@ import 'package:provider/provider.dart';
 
 class ReportsScreen extends StatefulWidget {
   final Deposit? deposit;
+  final bool inSheet;
 
-  const ReportsScreen({super.key, this.deposit});
+  const ReportsScreen({super.key, this.deposit, this.inSheet = false});
+
+  static Future<void> showSheet(BuildContext context, {Deposit? deposit}) {
+    return BottomSheetFormat.content(
+      ReportsScreen(deposit: deposit, inSheet: true),
+      title: context.l10n.titulo_reportes,
+    ).show(context);
+  }
 
   @override
   State<ReportsScreen> createState() => _ReportsScreenState();
@@ -56,35 +64,45 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ScaffoldMain(
-      titleAppBar: context.l10n.titulo_reportes,
-      children: [
+    final formChildren = [
+      if (widget.inSheet) ...[
+        TextFormat(
+          text: context.l10n.pdf_nota_desc,
+          context: context,
+          type: "bodySecondary",
+        ),
+        AppSizedBox.height8,
+      ],
         // Selector de Rango de Fecha (Día, Semana, Mes)
         TextFormat(
           text: context.l10n.reporte_periodo,
           context: context,
           type: "subtitle",
         ),
-        MenuButtonFormat(
-          items: [
-            MenuItemModel(value: "Dia", text: context.l10n.reporte_filtro_dia),
-            MenuItemModel(
-              value: "Semana",
-              text: context.l10n.reporte_filtro_semana,
-            ),
-            MenuItemModel(value: "Mes", text: context.l10n.reporte_filtro_mes),
-          ],
-          onSelected: (val) {
-            setState(() => _selectedFilter = val);
-          },
-          child: ContainerListTile(
-            title: context.l10n.reporte_seleccionar_fecha,
-            subtitle: _selectedFilter,
-            icon: AppIcon.calendarMonth(
-              color: Theme.of(context).colorScheme.onSurface,
-              context: context,
-            ),
+        DropdownFormat<String>(
+          value: _selectedFilter,
+          labelText: context.l10n.reporte_seleccionar_fecha,
+          prefixIcon: AppIcon.calendarMonth(
+            color: Theme.of(context).colorScheme.onSurface,
+            context: context,
           ),
+          items: [
+            DropdownMenuItem(
+              value: "Dia",
+              child: Text(context.l10n.reporte_filtro_dia),
+            ),
+            DropdownMenuItem(
+              value: "Semana",
+              child: Text(context.l10n.reporte_filtro_semana),
+            ),
+            DropdownMenuItem(
+              value: "Mes",
+              child: Text(context.l10n.reporte_filtro_mes),
+            ),
+          ],
+          onChanged: (val) {
+            if (val != null) setState(() => _selectedFilter = val);
+          },
         ),
 
         // Configuración de Métricas y Visualización
@@ -212,11 +230,24 @@ class _ReportsScreenState extends State<ReportsScreen> {
         AppSizedBox.height12,
 
         ButtonFormat(
+          padding: EdgeInsets.zero,
           isLoading: _isCapturing,
           label: context.l10n.reporte_generar_pdf,
           onConfirm: _onGeneratePdf,
         ),
-      ],
+      ];
+
+    if (widget.inSheet) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: formChildren,
+      );
+    }
+
+    return ScaffoldMain(
+      titleAppBar: context.l10n.titulo_reportes,
+      children: formChildren,
     );
   }
 
@@ -313,11 +344,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextFormat(
-          text: title,
-          context: context,
-          type: "body",
-        ),
+        TextFormat(text: title, context: context, type: "body"),
         AppSizedBox.height8,
         RepaintBoundary(
           key: chartKey,

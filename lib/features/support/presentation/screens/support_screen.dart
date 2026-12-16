@@ -1,11 +1,14 @@
 import 'package:aqua_steward/core/extensions/l10n_extensions.dart';
-import 'package:aqua_steward/core/router/app_router.dart';
 import 'package:aqua_steward/core/theme/app_icon.dart';
+import 'package:aqua_steward/core/theme/app_sizedbox.dart';
 import 'package:aqua_steward/core/widgets/button_format.dart';
 import 'package:aqua_steward/core/widgets/container_formart.dart';
+import 'package:aqua_steward/core/widgets/container_list_tile.dart';
 import 'package:aqua_steward/core/widgets/icon_format.dart';
 import 'package:aqua_steward/core/widgets/scaffold_main.dart';
 import 'package:aqua_steward/core/widgets/text_format.dart';
+import 'package:aqua_steward/features/support/presentation/screens/contact_screen.dart';
+import 'package:aqua_steward/features/support/presentation/screens/user_manual.dart';
 import 'package:aqua_steward/features/support/presentation/widgets/faq_item.dart';
 import 'package:flutter/material.dart';
 
@@ -55,9 +58,11 @@ class SupportScreen extends StatelessWidget {
           type: "body",
           alignCenter: true,
         ),
+        AppSizedBox.height8,
         ButtonFormat(
+          padding: EdgeInsets.zero,
           label: context.l10n.soporte_contacto_boton,
-          onConfirm: () => Navigator.pushNamed(context, AppRouter.contact),
+          onConfirm: () => ContactScreen.showSheet(context),
         ),
       ],
     );
@@ -65,10 +70,21 @@ class SupportScreen extends StatelessWidget {
     return ScaffoldMain(
       titleAppBar: context.l10n.soporte_titulo,
       isResponsive: true,
-      header: TextFormat(
-        text: context.l10n.soporte_preguntas_frecuentes,
-        context: context,
-        type: "subtitle",
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ContainerListTile(
+            title: context.l10n.soporte_manual,
+            icon: AppIcon.manual,
+            onTap: () => UserManualScreen.showSheet(context),
+          ),
+          AppSizedBox.height12,
+          TextFormat(
+            text: context.l10n.soporte_preguntas_frecuentes,
+            context: context,
+            type: "subtitle",
+          ),
+        ],
       ),
       footer: contactCard,
       children: faqItems,

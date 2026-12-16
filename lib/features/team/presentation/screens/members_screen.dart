@@ -1,6 +1,9 @@
 import 'package:aqua_steward/core/permissions/app_permission.dart';
 import 'package:aqua_steward/core/theme/app_icon.dart';
 import 'package:aqua_steward/core/theme/app_padding.dart';
+import 'package:aqua_steward/core/theme/app_sizedbox.dart';
+import 'package:aqua_steward/core/widgets/avatar_format.dart';
+import 'package:aqua_steward/core/widgets/bottom_sheet_format.dart';
 import 'package:aqua_steward/core/widgets/list_view_format.dart';
 import 'package:aqua_steward/core/widgets/button_format.dart';
 import 'package:aqua_steward/core/widgets/container_list_tile.dart';
@@ -18,8 +21,23 @@ import 'package:provider/provider.dart';
 
 class MembersScreen extends StatefulWidget {
   final String depositId;
+  final bool inSheet;
 
-  const MembersScreen({super.key, required this.depositId});
+  const MembersScreen({
+    super.key,
+    required this.depositId,
+    this.inSheet = false,
+  });
+
+  static Future<void> showSheet(
+    BuildContext context, {
+    required String depositId,
+  }) {
+    return BottomSheetFormat.content(
+      MembersScreen(depositId: depositId, inSheet: true),
+      title: context.l10n.comun_miembros,
+    ).show(context);
+  }
 
   @override
   State<MembersScreen> createState() => _MembersScreenState();
@@ -51,66 +69,82 @@ class _MembersScreenState extends State<MembersScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<TeamProvider>();
+    final filtered = _selectedIndex == 0
+        ? provider.members
+              .where((m) => m.status == "accepted" || m.role == "owner")
+              .toList()
+        : provider.members.where((m) => m.status == "pending").toList();
+
+    final emptyMsg = _selectedIndex == 0
+        ? "No hay miembros agregados"
+        : "No hay invitaciones pendientes";
+
+    final content = [
+      // Filtros y botón de agregar miembro.
+      Padding(
+        padding: widget.inSheet ? EdgeInsets.zero : AppPadding.symmetric16_0,
+        child: Row(
+          children: [
+            FilterChipFormat(
+              label: context.l10n.comun_miembros,
+              isSelected: _selectedIndex == 0,
+              onSelected: (_) => setState(() => _selectedIndex = 0),
+            ),
+            FilterChipFormat(
+              label: context.l10n.miembros_filtro_invitaciones,
+              isSelected: _selectedIndex == 1,
+              onSelected: (_) => setState(() => _selectedIndex = 1),
+            ),
+            const Spacer(),
+            if (RolePermissions.has(_currentRole, AppPermission.inviteMember))
+              ButtonFormat(
+                type: "icon",
+                icon: AppIcon.personAdd(
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+                onConfirm: () {
+                  if (widget.inSheet) {
+                    final parentContext = Navigator.of(context).context;
+                    Navigator.pop(context);
+                    DialogInvite.show(
+                      context: parentContext,
+                      depositId: widget.depositId,
+                    );
+                  } else {
+                    DialogInvite.show(
+                      context: context,
+                      depositId: widget.depositId,
+                    );
+                  }
+                },
+              ),
+          ],
+        ),
+      ),
+      if (widget.inSheet) AppSizedBox.height12,
+      ListViewFormat(
+        isLoading: provider.isLoading,
+        emptyMessage: emptyMsg,
+        emptyWidget: AppIcon.personOff(context: context),
+        itemCount: filtered.length,
+        itemBuilder: (_, i) => containerMember(filtered[i]),
+      ),
+    ];
+
+    if (widget.inSheet) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: content,
+      );
+    }
 
     return ScaffoldMain(
       onRefresh: () async {
         await provider.getMembers(depositId: widget.depositId);
       },
       titleAppBar: context.l10n.comun_miembros,
-      children: [
-        // Filtros y botón de agregar miembro.
-        Padding(
-          padding: AppPadding.symmetric16_0,
-          child: Row(
-            children: [
-              FilterChipFormat(
-                label: context.l10n.comun_miembros,
-                isSelected: _selectedIndex == 0,
-                onSelected: (_) => setState(() => _selectedIndex = 0),
-              ),
-              FilterChipFormat(
-                label: context.l10n.miembros_filtro_invitaciones,
-                isSelected: _selectedIndex == 1,
-                onSelected: (_) => setState(() => _selectedIndex = 1),
-              ),
-              const Spacer(),
-              // Solo los roles con permiso de invitar ven el botón.
-              if (RolePermissions.has(_currentRole, AppPermission.inviteMember))
-                ButtonFormat(
-                  type: "icon",
-                  icon: AppIcon.personAdd(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                  onConfirm: () => DialogInvite.show(
-                    context: context,
-                    depositId: widget.depositId,
-                  ),
-                ),
-            ],
-          ),
-        ),
-
-        // Lista reactiva de miembros.
-        () {
-          final filtered = _selectedIndex == 0
-              ? provider.members
-                    .where((m) => m.status == "accepted" || m.role == "owner")
-                    .toList()
-              : provider.members.where((m) => m.status == "pending").toList();
-
-          final emptyMsg = _selectedIndex == 0
-              ? "No hay miembros agregados"
-              : "No hay invitaciones pendientes";
-
-          return ListViewFormat(
-            isLoading: provider.isLoading,
-            emptyMessage: emptyMsg,
-            emptyWidget: AppIcon.personOff(context: context),
-            itemCount: filtered.length,
-            itemBuilder: (_, i) => containerMember(filtered[i]),
-          );
-        }(),
-      ],
+      children: content,
     );
   }
 
@@ -124,11 +158,11 @@ class _MembersScreenState extends State<MembersScreen> {
     if (member.role == "owner" ||
         member.id == userId ||
         !RolePermissions.has(_currentRole, AppPermission.editMemberRole)) {
-      // Icono de persona en la tarjeta de los otros usuarios (sin menu y es la general).
+      // Avatar unificado para los miembros (sin menú).
       return ContainerListTile(
         title: name,
         subtitle: role,
-        icon: AppIcon.personOutlined(context: context),
+        leading: AvatarFormat(name: name, size: 42),
         showTrailing: false,
       );
     }
@@ -158,11 +192,11 @@ class _MembersScreenState extends State<MembersScreen> {
           context.processResult(result);
         }
       },
-      // Icono de persona en la tarjeta del usuario que usa la cuenta.
+      // Avatar unificado en la tarjeta de miembro editable.
       child: ContainerListTile(
         title: name,
         subtitle: role,
-        icon: AppIcon.personOutlined(context: context),
+        leading: AvatarFormat(name: name, size: 42),
       ),
     );
   }

@@ -53,6 +53,7 @@ class DepositProvider extends ChangeNotifier {
       level: realTime?['level'] ?? 0.0,
       ph: realTime?['ph'] ?? 0.0,
       turbidity: realTime?['turbidity'] ?? 0.0,
+      hasLiveReading: realTime != null,
     );
   }
 

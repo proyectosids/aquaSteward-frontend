@@ -8,8 +8,10 @@ import 'package:aqua_steward/core/widgets/menu_button_format.dart';
 import 'package:aqua_steward/core/widgets/text_format.dart';
 import 'package:aqua_steward/features/deposit/domain/entities/deposit.dart';
 import 'package:aqua_steward/features/deposit/presentation/providers/deposit_provider.dart';
+import 'package:aqua_steward/features/reading/presentation/screens/reports_screen.dart';
 import 'package:aqua_steward/features/reading/presentation/widgets/dialog_export_csv.dart';
 import 'package:aqua_steward/features/team/presentation/providers/team_provider.dart';
+import 'package:aqua_steward/features/team/presentation/screens/members_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -108,18 +110,10 @@ class DepositMenuButton extends StatelessWidget {
             DialogExportCsv.show(context: context, deposit: deposit);
           },
           "generatePdf": () {
-            Navigator.pushNamed(
-              context,
-              AppRouter.generateReports,
-              arguments: {"deposit": deposit},
-            );
+            ReportsScreen.showSheet(context, deposit: deposit);
           },
           "members": () {
-            Navigator.pushNamed(
-              context,
-              AppRouter.members,
-              arguments: {"depositId": depositId},
-            );
+            MembersScreen.showSheet(context, depositId: depositId);
           },
           "deposit": () {
             Navigator.pushNamed(
@@ -130,6 +124,7 @@ class DepositMenuButton extends StatelessWidget {
           },
           "delete": () {
             DialogEmergent(
+              isDanger: true,
               title: context.l10n.dialogo_eliminar_deposito_titulo,
               content: TextFormat(
                 text: context.l10n.dialogo_eliminar_deposito,
@@ -144,6 +139,7 @@ class DepositMenuButton extends StatelessWidget {
           },
           "leave": () {
             DialogEmergent(
+              isDanger: true,
               title: context.l10n.dialogo_abandonar_equipo_titulo,
               content: TextFormat(
                 text: context.l10n.dialogo_abandonar_equipo,

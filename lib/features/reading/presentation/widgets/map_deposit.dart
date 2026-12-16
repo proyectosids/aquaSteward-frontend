@@ -1,12 +1,19 @@
+import 'dart:convert';
+import 'dart:ui';
 import 'package:aqua_steward/core/theme/app_border.dart';
 import 'package:aqua_steward/core/theme/app_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_map_location_marker/flutter_map_location_marker.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:hugeicons/hugeicons.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class MapDeposit extends StatelessWidget {
+enum _MapStyle { auto, light, dark, satellite }
+
+class MapDeposit extends StatefulWidget {
   final MapController mapController;
   final LatLng depositLocation;
   final String? depositName;
@@ -25,62 +32,201 @@ class MapDeposit extends StatelessWidget {
   });
 
   @override
+  State<MapDeposit> createState() => _MapDepositState();
+}
+
+class _MapDepositState extends State<MapDeposit>
+    with SingleTickerProviderStateMixin {
+  _MapStyle _style = _MapStyle.auto;
+  List<LatLng> _routePoints = const [];
+  bool _loadingRoute = false;
+  bool _mapReady = false;
+  late final AnimationController _cameraAnim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 700),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.interactive && widget.showUserLocation) {
+      _loadRoute();
+    }
+  }
+
+  @override
+  void dispose() {
+    _cameraAnim.dispose();
+    super.dispose();
+  }
+
+  String _tileUrl() {
+    return switch (_style) {
+      _MapStyle.satellite =>
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      _ => 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    };
+  }
+
+  bool _isDarkTile(bool isDarkTheme) {
+    return _style == _MapStyle.dark ||
+        (_style == _MapStyle.auto && isDarkTheme);
+  }
+
+  String _styleLabel(BuildContext context, _MapStyle s) {
+    final isEs = Localizations.localeOf(context).languageCode == 'es';
+    return switch (s) {
+      _MapStyle.auto => 'Auto',
+      _MapStyle.light => isEs ? 'Claro' : 'Light',
+      _MapStyle.dark => isEs ? 'Oscuro' : 'Dark',
+      _MapStyle.satellite => isEs ? 'Satélite' : 'Satellite',
+    };
+  }
+
+  Future<void> _loadRoute() async {
+    setState(() => _loadingRoute = true);
+    try {
+      final pos = await Geolocator.getCurrentPosition();
+      final origin = LatLng(pos.latitude, pos.longitude);
+      final dest = widget.depositLocation;
+      final url = Uri.parse(
+        'https://router.project-osrm.org/route/v1/driving/'
+        '${origin.longitude},${origin.latitude};'
+        '${dest.longitude},${dest.latitude}?overview=full&geometries=geojson',
+      );
+      final res = await http.get(url).timeout(const Duration(seconds: 8));
+      if (!mounted || res.statusCode != 200) return;
+
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      final routes = data['routes'] as List<dynamic>?;
+      if (routes == null || routes.isEmpty) return;
+
+      final route = routes.first as Map<String, dynamic>;
+      final coords = route['geometry']['coordinates'] as List<dynamic>;
+      final points = coords
+          .map((c) => LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble()))
+          .toList();
+
+      setState(() => _routePoints = points);
+
+      if (_mapReady && points.length >= 2) {
+        _animateCameraToBounds(points);
+      }
+    } catch (_) {
+      // Sin GPS o red, no se muestra ruta ni métricas simuladas.
+    } finally {
+      if (mounted) setState(() => _loadingRoute = false);
+    }
+  }
+
+  void _animateCameraToBounds(List<LatLng> points) {
+    final startCamera = widget.mapController.camera;
+    final target = CameraFit.coordinates(
+      coordinates: points,
+      padding: const EdgeInsets.all(48),
+    ).fit(startCamera);
+
+    final latTween = Tween<double>(
+      begin: startCamera.center.latitude,
+      end: target.center.latitude,
+    );
+    final lngTween = Tween<double>(
+      begin: startCamera.center.longitude,
+      end: target.center.longitude,
+    );
+    final zoomTween = Tween<double>(begin: startCamera.zoom, end: target.zoom);
+
+    void listener() {
+      final t = Curves.easeInOutCubic.transform(_cameraAnim.value);
+      widget.mapController.move(
+        LatLng(latTween.transform(t), lngTween.transform(t)),
+        zoomTween.transform(t),
+      );
+    }
+
+    _cameraAnim
+      ..stop()
+      ..removeListener(listener)
+      ..addListener(listener)
+      ..forward(from: 0);
+  }
+
+  Future<void> _openExternalNavigation() async {
+    final d = widget.depositLocation;
+    final uri = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&destination=${d.latitude},${d.longitude}',
+    );
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDarkTheme = Theme.of(context).brightness == Brightness.dark;
 
     return ClipRRect(
-      borderRadius: AppBorder.all8,
+      borderRadius: AppBorder.all16,
       child: Stack(
         children: [
           FlutterMap(
-            mapController: mapController,
+            mapController: widget.mapController,
             options: MapOptions(
-              initialCenter: depositLocation,
+              initialCenter: widget.depositLocation,
               initialZoom: 15,
               minZoom: 3,
               maxZoom: 19,
-              onMapReady: mapReady,
+              onMapReady: () {
+                _mapReady = true;
+                widget.mapReady?.call();
+                if (_routePoints.length >= 2) {
+                  _animateCameraToBounds(_routePoints);
+                }
+              },
               interactionOptions: InteractionOptions(
-                flags: interactive ? InteractiveFlag.all : InteractiveFlag.none,
+                flags: widget.interactive
+                    ? InteractiveFlag.all
+                    : InteractiveFlag.none,
               ),
             ),
             children: [
               TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                urlTemplate: _tileUrl(),
                 userAgentPackageName: 'com.aquasteward.app',
-                tileBuilder: isDark ? darkModeTileBuilder : null,
+                tileBuilder: _isDarkTile(isDarkTheme)
+                    ? darkModeTileBuilder
+                    : null,
               ),
-
-              // Marcador del depósito
+              if (_routePoints.length >= 2)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: _routePoints,
+                      strokeWidth: 4.5,
+                      color: AppColor.accent,
+                      borderStrokeWidth: 1.5,
+                      borderColor: AppColor.white,
+                    ),
+                  ],
+                ),
               MarkerLayer(
                 markers: [
                   Marker(
-                    point: depositLocation,
+                    point: widget.depositLocation,
                     width: 140,
-                    height: 60,
+                    height: 68,
                     alignment: Alignment.topCenter,
-                    child: _DepositPin(depositName: depositName),
+                    child: _DepositPin(depositName: widget.depositName),
                   ),
                 ],
               ),
-
-              RichAttributionWidget(
-                alignment: AttributionAlignment.bottomLeft,
-                attributions: [
-                  TextSourceAttribution(
-                    'OpenStreetMap contributors',
-                    onTap: () => launchUrl(
-                      Uri.parse('https://openstreetmap.org/copyright'),
-                    ),
-                  ),
-                ],
-              ),
-
-              if (showUserLocation)
+              if (widget.showUserLocation)
                 const CurrentLocationLayer(
                   style: LocationMarkerStyle(
                     marker: DefaultLocationMarker(
-                      child: Icon(Icons.navigation, size: 14, color: Colors.white),
+                      child: Icon(
+                        Icons.navigation,
+                        size: 14,
+                        color: Colors.white,
+                      ),
                     ),
                     markerSize: Size(22, 22),
                     markerDirection: MarkerDirection.heading,
@@ -88,24 +234,107 @@ class MapDeposit extends StatelessWidget {
                 ),
             ],
           ),
-
-          // Botón flotante para re-centrar en el depósito
-          if (interactive)
+          if (widget.interactive) ...[
+            if (_loadingRoute)
+              const Positioned(
+                top: 10,
+                left: 10,
+                child: _MapGlassPill(
+                  child: Padding(
+                    padding: EdgeInsets.all(8),
+                    child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                ),
+              ),
             Positioned(
-              right: 12,
-              bottom: 12,
-              child: FloatingActionButton.small(
-                heroTag: "recenter_deposit_${depositLocation.latitude}_${depositLocation.longitude}",
-                backgroundColor: isDark ? AppColor.container : AppColor.white,
-                foregroundColor: AppColor.parameterAqua,
-                elevation: 3,
-                onPressed: () {
-                  mapController.move(depositLocation, 15);
-                },
-                child: const Icon(Icons.my_location_rounded, size: 20),
+              top: 10,
+              right: 10,
+              child: _MapGlassPill(
+                child: PopupMenuButton<_MapStyle>(
+                  initialValue: _style,
+                  onSelected: (next) => setState(() => _style = next),
+                  itemBuilder: (ctx) => [
+                    for (final s in _MapStyle.values)
+                      PopupMenuItem(
+                        value: s,
+                        child: Text(_styleLabel(ctx, s)),
+                      ),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.layers_outlined,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          _styleLabel(context, _style),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
+            Positioned(
+              right: 10,
+              bottom: 10,
+              child: _MapGlassPill(
+                child: IconButton(
+                  constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
+                  padding: EdgeInsets.zero,
+                  onPressed: _openExternalNavigation,
+                  icon: const Icon(
+                    Icons.directions_rounded,
+                    size: 20,
+                    color: AppColor.accent,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+}
+
+class _MapGlassPill extends StatelessWidget {
+  final Widget child;
+  const _MapGlassPill({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: AppBorder.pill,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(
+          sigmaX: AppColor.glassBlur,
+          sigmaY: AppColor.glassBlur,
+        ),
+        child: DecoratedBox(
+          decoration: AppColor.glassDecoration(
+            context,
+            borderRadius: AppBorder.pill,
+          ),
+          child: child,
+        ),
       ),
     );
   }
@@ -123,11 +352,11 @@ class _DepositPin extends StatelessWidget {
       children: [
         if (depositName != null && depositName!.isNotEmpty)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            margin: const EdgeInsets.only(bottom: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            margin: const EdgeInsets.only(bottom: 3),
             decoration: const BoxDecoration(
-              color: AppColor.containerContrast,
-              borderRadius: AppBorder.all8,
+              color: AppColor.primary,
+              borderRadius: AppBorder.pill,
               boxShadow: [
                 BoxShadow(
                   color: Colors.black38,
@@ -143,29 +372,35 @@ class _DepositPin extends StatelessWidget {
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 11,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
         Container(
-          width: 32,
-          height: 32,
+          width: 36,
+          height: 36,
           decoration: BoxDecoration(
-            color: AppColor.parameterAqua,
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppColor.primary, AppColor.accent],
+            ),
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 2),
+            border: Border.all(color: Colors.white, width: 2.5),
             boxShadow: const [
               BoxShadow(
-                color: Colors.black26,
-                blurRadius: 4,
+                color: Colors.black38,
+                blurRadius: 6,
                 offset: Offset(0, 2),
               ),
             ],
           ),
-          child: const Icon(
-            Icons.water_drop_rounded,
-            color: Colors.white,
-            size: 18,
+          child: const Center(
+            child: HugeIcon(
+              icon: HugeIcons.strokeRoundedPolyTank,
+              color: Colors.white,
+              size: 18,
+            ),
           ),
         ),
       ],
@@ -173,6 +408,10 @@ class _DepositPin extends StatelessWidget {
   }
 }
 
-void centerOnDeposit(MapController mapController, LatLng location, {double zoom = 15}) {
+void centerOnDeposit(
+  MapController mapController,
+  LatLng location, {
+  double zoom = 15,
+}) {
   mapController.move(location, zoom);
 }

@@ -127,11 +127,22 @@ class _NotificationScreenState extends State<NotificationScreen>
               ),
               IconButton(
                 onPressed: notifProvider.hasUnreadNotifications
-                    ? _markAllAsRead
+                    ? () => DialogEmergent(
+                        title: context.l10n.alertas_marcar_leidas,
+                        content: TextFormat(
+                          text: context.l10n.alertas_marcar_leidas,
+                          type: "body",
+                          context: context,
+                        ),
+                        onPressed: () {
+                          Navigator.pop(context);
+                          _markAllAsRead();
+                        },
+                      ).show(context)
                     : null,
                 icon: AppIcon.doneAll(
                   color: notifProvider.hasUnreadNotifications
-                      ? AppColor.white
+                      ? Theme.of(context).colorScheme.onSurface
                       : Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
                 tooltip: context.l10n.alertas_marcar_leidas,
@@ -139,6 +150,7 @@ class _NotificationScreenState extends State<NotificationScreen>
               IconButton(
                 onPressed: notifProvider.notifications.isNotEmpty
                     ? () => DialogEmergent(
+                        isDanger: true,
                         title: context.l10n.dialogo_eliminar_alertas_titulo,
                         content: TextFormat(
                           text: context.l10n.dialogo_eliminar_alertas,

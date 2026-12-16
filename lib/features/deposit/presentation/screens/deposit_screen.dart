@@ -1,6 +1,7 @@
 import 'package:aqua_steward/core/error/result_handler.dart';
 import 'package:aqua_steward/core/router/app_router.dart';
 import 'package:aqua_steward/core/theme/app_border.dart';
+import 'package:aqua_steward/core/theme/app_color.dart';
 import 'package:aqua_steward/core/theme/app_icon.dart';
 import 'package:aqua_steward/core/theme/app_padding.dart';
 import 'package:aqua_steward/core/theme/app_sizedbox.dart';
@@ -41,6 +42,7 @@ class _DepositScreenState extends State<DepositScreen> {
   double? _latitude;
   double? _longitude;
   bool _isGettingLocation = false;
+  int _currentStep = 0;
 
   // Estado de los sensores: [nivel, pH, turbidez].
   late List<bool> _switchValues;
@@ -186,8 +188,11 @@ class _DepositScreenState extends State<DepositScreen> {
 
     final macError = AppValidators.validateMac(context, _ipController.text);
     if (macError != null) {
-      setState(() => _showManualMac = true);
-      SnackBarFormat(context: context, message: macError);
+      setState(() {
+        _showManualMac = true;
+        if (widget.deposit == null) _currentStep = 0;
+      });
+      SnackBarFormat(context: context, message: macError, isError: true).show();
       return;
     }
 
@@ -236,11 +241,86 @@ class _DepositScreenState extends State<DepositScreen> {
     }
   }
 
+  bool _validateStep1() {
+    final isFormValid = _formKey.currentState?.validate() ?? false;
+    final macError = AppValidators.validateMac(context, _ipController.text);
+    if (macError != null) {
+      setState(() => _showManualMac = true);
+      SnackBarFormat(context: context, message: macError, isError: true).show();
+      return false;
+    }
+    return isFormValid;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isCreating = widget.deposit == null;
+    final isLoading = context.watch<DepositProvider>().isLoading;
+
     return ScaffoldMain(
       formKey: _formKey,
       titleAppBar: context.l10n.comun_deposito,
+      children: [
+        if (isCreating) ...[
+          _StepProgressHeader(currentStep: _currentStep, totalSteps: 3),
+          AppSizedBox.height12,
+          if (_currentStep == 0) _buildStep1Kit(context),
+          if (_currentStep == 1) _buildStep2SensorsAndDimensions(context),
+          if (_currentStep == 2) _buildStep3LocationAndThresholds(context),
+          AppSizedBox.height12,
+          Row(
+            children: [
+              if (_currentStep > 0) ...[
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: isLoading
+                        ? null
+                        : () => setState(() => _currentStep--),
+                    child: Text(context.l10n.comun_anterior),
+                  ),
+                ),
+                AppSizedBox.width8,
+              ],
+              Expanded(
+                child: _currentStep < 2
+                    ? ElevatedButton(
+                        onPressed: () {
+                          if (_currentStep == 0 && !_validateStep1()) return;
+                          setState(() => _currentStep++);
+                        },
+                        child: Text(context.l10n.comun_siguiente),
+                      )
+                    : ButtonFormat(
+                        padding: EdgeInsets.zero,
+                        formKey: _formKey,
+                        label: context.l10n.comun_confirmar,
+                        onConfirm: _saveDeposit,
+                        isLoading: isLoading,
+                      ),
+              ),
+            ],
+          ),
+        ] else ...[
+          _buildStep1Kit(context),
+          AppSizedBox.height12,
+          _buildStep2SensorsAndDimensions(context),
+          AppSizedBox.height12,
+          _buildStep3LocationAndThresholds(context),
+          AppSizedBox.height12,
+          ButtonFormat(
+            formKey: _formKey,
+            label: context.l10n.comun_confirmar,
+            onConfirm: _saveDeposit,
+            isLoading: isLoading,
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildStep1Kit(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Información del Kit
         TextFormat(
@@ -356,7 +436,14 @@ class _DepositScreenState extends State<DepositScreen> {
             ),
           ],
         ),
+      ],
+    );
+  }
 
+  Widget _buildStep2SensorsAndDimensions(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         // Sensores Instalados
         TextFormat(
           text: context.l10n.deposito_sensores_instalados,
@@ -517,7 +604,14 @@ class _DepositScreenState extends State<DepositScreen> {
         ],
 
         AppSizedBox.height12,
+      ],
+    );
+  }
 
+  Widget _buildStep3LocationAndThresholds(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         // Ubicación del depósito
         TextFormat(
           text: context.l10n.ubicacion_deposito,
@@ -633,15 +727,96 @@ class _DepositScreenState extends State<DepositScreen> {
             ],
           ),
         ],
+      ],
+    );
+  }
+}
 
-        AppSizedBox.height12,
+class _StepProgressHeader extends StatelessWidget {
+  final int currentStep;
+  final int totalSteps;
 
-        ButtonFormat(
-          formKey: _formKey,
-          label: context.l10n.comun_confirmar,
-          onConfirm: _saveDeposit,
-          isLoading: context.watch<DepositProvider>().isLoading,
-        ),
+  const _StepProgressHeader({
+    required this.currentStep,
+    required this.totalSteps,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = [
+      context.l10n.deposito_paso_identidad,
+      context.l10n.deposito_paso_medidas,
+      context.l10n.deposito_paso_umbrales,
+    ];
+    final colorScheme = Theme.of(context).colorScheme;
+    final activeFg = AppColor.navActiveFg(context);
+
+    return Row(
+      children: [
+        for (int i = 0; i < totalSteps; i++) ...[
+          if (i > 0) AppSizedBox.width8,
+          Expanded(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              decoration: BoxDecoration(
+                color: i <= currentStep
+                    ? AppColor.navActiveBg(context)
+                    : AppColor.tonalBg(context),
+                borderRadius: AppBorder.pill,
+                border: Border.all(
+                  color: i <= currentStep
+                      ? AppColor.navActiveBorder(context)
+                      : AppColor.tonalBorder(context),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 20,
+                    height: 20,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: i <= currentStep
+                          ? activeFg
+                          : colorScheme.onSurfaceVariant.withValues(alpha: 0.2),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      "${i + 1}",
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: i <= currentStep
+                            ? AppColor.white
+                            : colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      labels[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: i == currentStep
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: i <= currentStep
+                            ? activeFg
+                            : colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

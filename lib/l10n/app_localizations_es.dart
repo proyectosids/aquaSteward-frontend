@@ -979,4 +979,71 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get ubicacion_error_obtener =>
       'No se pudo obtener la ubicación actual';
+
+  @override
+  String get comun_anterior => 'Anterior';
+
+  @override
+  String get comun_siguiente => 'Siguiente';
+
+  @override
+  String get comun_volver => 'Volver';
+
+  @override
+  String get auth_hero_titulo =>
+      'Monitoreo inteligente del agua en tiempo real';
+
+  @override
+  String get eliminar_cuenta_subtitulo =>
+      '¿Qué perderás al eliminar tu cuenta?';
+
+  @override
+  String get eliminar_cuenta_perdida_1 =>
+      'Todos tus depósitos registrados y configuraciones de sensores.';
+
+  @override
+  String get eliminar_cuenta_perdida_2 =>
+      'El historial completo de lecturas, gráficas y reportes.';
+
+  @override
+  String get eliminar_cuenta_perdida_3 =>
+      'Tus alertas, notificaciones y membresías en equipos.';
+
+  @override
+  String get eliminar_cuenta_perdida_4 =>
+      'El acceso a tu cuenta de forma permanente e irreversible.';
+
+  @override
+  String get password_debil => 'Débil';
+
+  @override
+  String get password_media => 'Media';
+
+  @override
+  String get password_fuerte => 'Fuerte';
+
+  @override
+  String get deposito_paso_identidad => 'Identidad';
+
+  @override
+  String get deposito_paso_medidas => 'Medidas';
+
+  @override
+  String get deposito_paso_umbrales => 'Umbrales';
+
+  @override
+  String get comun_exportar => 'Exportar';
+
+  @override
+  String get comun_generar => 'Generar';
+
+  @override
+  String get csv_nota_desc =>
+      'Descarga el historial de lecturas en formato CSV.';
+
+  @override
+  String get pdf_nota_desc => 'Configura y genera un reporte en PDF.';
+
+  @override
+  String get miembros_agregar_titulo => 'Agregar miembro';
 }

@@ -13,13 +13,22 @@ class DepositSnapshot {
   final double level;
   final double ph;
   final double turbidity;
+  final bool hasLiveReading;
 
   const DepositSnapshot({
     required this.deposit,
     this.level = 0.0,
     this.ph = 0.0,
     this.turbidity = 0.0,
+    this.hasLiveReading = false,
   });
+
+  // Volumen actual en litros según nivel y capacidad; null si no hay lectura activa.
+  double? get currentVolumeLiters {
+    final capacity = deposit.capacity;
+    if (!hasLiveReading || capacity == null || capacity <= 0) return null;
+    return (level.clamp(0.0, 100.0) / 100.0) * capacity;
+  }
 
   double valueAt(int index) => [level, ph, turbidity][index];
 

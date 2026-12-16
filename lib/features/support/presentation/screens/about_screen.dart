@@ -120,9 +120,8 @@ class AboutScreen extends StatelessWidget {
           subtitle: context.l10n.acerca_privacidad_subtitulo,
           icon: AppIcon.privacyPolicy,
           onTap: () => launchUrl(
-            Uri.parse(
-              "https://jonathan-juarez.github.io/politica-privacidad.html",
-            ),
+            Uri.parse("https://aquasteward.netlify.app/#/privacy"),
+            mode: LaunchMode.externalApplication,
           ),
         ),
 

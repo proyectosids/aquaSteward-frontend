@@ -37,25 +37,20 @@ class DepositCard extends StatelessWidget {
         );
       },
       child: Center(
-        child: Padding(
-          padding: AppPadding.all8,
-          child: child,
-        ),
+        child: Padding(padding: AppPadding.all8, child: child),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    Widget buildCircular(int index) => CircularProgressParameters(
-      index: index,
-      snapshot: snapshot,
-    );
+    Widget buildCircular(int index) =>
+        CircularProgressParameters(index: index, snapshot: snapshot);
 
     final secondary = snapshot.activeSecondaryIndices;
 
     return SizedBox(
-      height: 350,
+      height: 360,
       child: ContainerFormat(
         children: [
           // Header de tarjeta
@@ -89,7 +84,11 @@ class DepositCard extends StatelessWidget {
                           child: _buildSensorItem(
                             context: context,
                             index: 0,
-                            child: DepositLevel(level: snapshot.level),
+                            child: DepositLevel(
+                              level: snapshot.level,
+                              volumeLiters: snapshot.currentVolumeLiters,
+                              capacityLiters: snapshot.deposit.capacity,
+                            ),
                           ),
                         ),
                         AppSizedBox.width8,
@@ -115,7 +114,11 @@ class DepositCard extends StatelessWidget {
                   ? _buildSensorItem(
                       context: context,
                       index: 0,
-                      child: DepositLevel(level: snapshot.level),
+                      child: DepositLevel(
+                        level: snapshot.level,
+                        volumeLiters: snapshot.currentVolumeLiters,
+                        capacityLiters: snapshot.deposit.capacity,
+                      ),
                     )
                   : snapshot.hasSecondary
                   // Caso 3: Solo secundarios

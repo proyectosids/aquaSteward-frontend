@@ -1813,6 +1813,126 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'No se pudo obtener la ubicación actual'**
   String get ubicacion_error_obtener;
+
+  /// No description provided for @comun_anterior.
+  ///
+  /// In es, this message translates to:
+  /// **'Anterior'**
+  String get comun_anterior;
+
+  /// No description provided for @comun_siguiente.
+  ///
+  /// In es, this message translates to:
+  /// **'Siguiente'**
+  String get comun_siguiente;
+
+  /// No description provided for @comun_volver.
+  ///
+  /// In es, this message translates to:
+  /// **'Volver'**
+  String get comun_volver;
+
+  /// No description provided for @auth_hero_titulo.
+  ///
+  /// In es, this message translates to:
+  /// **'Monitoreo inteligente del agua en tiempo real'**
+  String get auth_hero_titulo;
+
+  /// No description provided for @eliminar_cuenta_subtitulo.
+  ///
+  /// In es, this message translates to:
+  /// **'¿Qué perderás al eliminar tu cuenta?'**
+  String get eliminar_cuenta_subtitulo;
+
+  /// No description provided for @eliminar_cuenta_perdida_1.
+  ///
+  /// In es, this message translates to:
+  /// **'Todos tus depósitos registrados y configuraciones de sensores.'**
+  String get eliminar_cuenta_perdida_1;
+
+  /// No description provided for @eliminar_cuenta_perdida_2.
+  ///
+  /// In es, this message translates to:
+  /// **'El historial completo de lecturas, gráficas y reportes.'**
+  String get eliminar_cuenta_perdida_2;
+
+  /// No description provided for @eliminar_cuenta_perdida_3.
+  ///
+  /// In es, this message translates to:
+  /// **'Tus alertas, notificaciones y membresías en equipos.'**
+  String get eliminar_cuenta_perdida_3;
+
+  /// No description provided for @eliminar_cuenta_perdida_4.
+  ///
+  /// In es, this message translates to:
+  /// **'El acceso a tu cuenta de forma permanente e irreversible.'**
+  String get eliminar_cuenta_perdida_4;
+
+  /// No description provided for @password_debil.
+  ///
+  /// In es, this message translates to:
+  /// **'Débil'**
+  String get password_debil;
+
+  /// No description provided for @password_media.
+  ///
+  /// In es, this message translates to:
+  /// **'Media'**
+  String get password_media;
+
+  /// No description provided for @password_fuerte.
+  ///
+  /// In es, this message translates to:
+  /// **'Fuerte'**
+  String get password_fuerte;
+
+  /// No description provided for @deposito_paso_identidad.
+  ///
+  /// In es, this message translates to:
+  /// **'Identidad'**
+  String get deposito_paso_identidad;
+
+  /// No description provided for @deposito_paso_medidas.
+  ///
+  /// In es, this message translates to:
+  /// **'Medidas'**
+  String get deposito_paso_medidas;
+
+  /// No description provided for @deposito_paso_umbrales.
+  ///
+  /// In es, this message translates to:
+  /// **'Umbrales'**
+  String get deposito_paso_umbrales;
+
+  /// No description provided for @comun_exportar.
+  ///
+  /// In es, this message translates to:
+  /// **'Exportar'**
+  String get comun_exportar;
+
+  /// No description provided for @comun_generar.
+  ///
+  /// In es, this message translates to:
+  /// **'Generar'**
+  String get comun_generar;
+
+  /// No description provided for @csv_nota_desc.
+  ///
+  /// In es, this message translates to:
+  /// **'Descarga el historial de lecturas en formato CSV.'**
+  String get csv_nota_desc;
+
+  /// No description provided for @pdf_nota_desc.
+  ///
+  /// In es, this message translates to:
+  /// **'Configura y genera un reporte en PDF.'**
+  String get pdf_nota_desc;
+
+  /// No description provided for @miembros_agregar_titulo.
+  ///
+  /// In es, this message translates to:
+  /// **'Agregar miembro'**
+  String get miembros_agregar_titulo;
 }
 
 class _AppLocalizationsDelegate

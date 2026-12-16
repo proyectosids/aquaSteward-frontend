@@ -966,4 +966,69 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ubicacion_error_obtener => 'Could not get current location';
+
+  @override
+  String get comun_anterior => 'Previous';
+
+  @override
+  String get comun_siguiente => 'Next';
+
+  @override
+  String get comun_volver => 'Back';
+
+  @override
+  String get auth_hero_titulo => 'Smart real-time water monitoring';
+
+  @override
+  String get eliminar_cuenta_subtitulo =>
+      'What will you lose if you delete your account?';
+
+  @override
+  String get eliminar_cuenta_perdida_1 =>
+      'All your registered deposits and sensor configurations.';
+
+  @override
+  String get eliminar_cuenta_perdida_2 =>
+      'Your complete history of readings, charts, and reports.';
+
+  @override
+  String get eliminar_cuenta_perdida_3 =>
+      'Your alerts, notifications, and team memberships.';
+
+  @override
+  String get eliminar_cuenta_perdida_4 =>
+      'Permanent and irreversible access to your account.';
+
+  @override
+  String get password_debil => 'Weak';
+
+  @override
+  String get password_media => 'Medium';
+
+  @override
+  String get password_fuerte => 'Strong';
+
+  @override
+  String get deposito_paso_identidad => 'Identity';
+
+  @override
+  String get deposito_paso_medidas => 'Measures';
+
+  @override
+  String get deposito_paso_umbrales => 'Thresholds';
+
+  @override
+  String get comun_exportar => 'Export';
+
+  @override
+  String get comun_generar => 'Generate';
+
+  @override
+  String get csv_nota_desc => 'Download the reading history in CSV format.';
+
+  @override
+  String get pdf_nota_desc => 'Configure and generate a PDF report.';
+
+  @override
+  String get miembros_agregar_titulo => 'Add member';
 }
