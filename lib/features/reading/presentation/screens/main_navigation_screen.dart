@@ -14,6 +14,9 @@ import 'package:provider/provider.dart';
 
 // Pantalla principal que controla la navegación responsiva.
 class MainNavigationScreen extends StatefulWidget {
+  static final ValueNotifier<int> tabIndex = ValueNotifier<int>(0);
+  static void selectTab(int index) => tabIndex.value = index;
+
   final Map<String, dynamic>? switchValues;
   const MainNavigationScreen({super.key, this.switchValues});
 
@@ -22,11 +25,16 @@ class MainNavigationScreen extends StatefulWidget {
 }
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
-  int _currentIndex = 0;
+  int get _currentIndex => MainNavigationScreen.tabIndex.value;
+
+  void _onTabChanged() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void initState() {
     super.initState();
+    MainNavigationScreen.tabIndex.addListener(_onTabChanged);
     // Carga inicial de notificaciones e invitaciones para el contador del badge.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<NotificationProvider>().fetchNotifications();
@@ -34,10 +42,14 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     });
   }
 
+  @override
+  void dispose() {
+    MainNavigationScreen.tabIndex.removeListener(_onTabChanged);
+    super.dispose();
+  }
+
   void _handleSelectTab(int index) {
-    if (_currentIndex != index) {
-      setState(() => _currentIndex = index);
-    }
+    if (_currentIndex != index) MainNavigationScreen.selectTab(index);
   }
 
   @override

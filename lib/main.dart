@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:aqua_steward/core/network/network_validator.dart';
 import 'package:aqua_steward/core/router/app_router.dart';
 import 'package:aqua_steward/core/storage/session_storage.dart';
@@ -36,7 +37,7 @@ Future<void> main() async {
     LanguageStorage.load(),
   ).wait;
 
-  // Verificación de sesión previa antes de lanzar la interfaz
+  // Verificación de sesión previa antes de lanzar la interfaz.
   final authDataSource = AuthDataSource();
   final authRepository = AuthRepositoryImpl(authDataSource);
   final otpRemoteDataSource = OtpRemoteDataSource();
@@ -54,6 +55,19 @@ Future<void> main() async {
 
   final isLoggedIn = await authProvider.tryAutoLogin();
   final initialRoute = isLoggedIn ? AppRouter.mainNavigation : AppRouter.start;
+  if (isLoggedIn) {
+    final pending = NotificationService.instance.peekPendingTap();
+    final isDepositAlert =
+        pending != null &&
+        pending['type'] != 'invitation' &&
+        (pending['depositId']?.toString().isNotEmpty ?? false);
+    if (pending != null && !isDepositAlert) {
+      NotificationService.instance.consumePendingTap();
+      MainNavigationScreen.selectTab(1);
+    } else {
+      MainNavigationScreen.selectTab(0);
+    }
+  }
 
   runApp(
     MainApp(
@@ -103,6 +117,7 @@ class _MainAppState extends State<MainApp> {
   late final TeamProvider _teamProvider;
   late final NotificationProvider _notificationProvider;
   VoidCallback? _authListener;
+  StreamSubscription<Map<String, dynamic>>? _tapSubscription;
 
   @override
   void initState() {
@@ -175,10 +190,62 @@ class _MainAppState extends State<MainApp> {
       }
     };
     widget.savedAuthProvider.addListener(_authListener!);
+
+    _tapSubscription = NotificationService.instance.onNotificationTap.listen(
+      (data) => unawaited(_handleNotificationNavigation(data)),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final pending = NotificationService.instance.consumePendingTap();
+      if (pending != null) unawaited(_handleNotificationNavigation(pending));
+    });
+  }
+
+  void _openNotificationsTab(NavigatorState navigator) {
+    unawaited(_teamProvider.getInvitations());
+    MainNavigationScreen.selectTab(1);
+    // Se detiene en MainNavigationScreen para no regresar a la ruta raíz de login.
+    navigator.popUntil(
+      (route) =>
+          route.settings.name == AppRouter.mainNavigation || route.isFirst,
+    );
+  }
+
+  Future<void> _handleNotificationNavigation(Map<String, dynamic> data) async {
+    final token = widget.savedAuthProvider.currentUser?.token;
+    final navigator = SessionStorage.navigatorKey.currentState;
+    if (token == null || token.isEmpty || navigator == null) return;
+
+    if (data['type'] == 'invitation') {
+      _openNotificationsTab(navigator);
+      return;
+    }
+
+    final depositId = data['depositId']?.toString();
+    if (depositId == null || depositId.isEmpty) {
+      _openNotificationsTab(navigator);
+      return;
+    }
+
+    if (_depositProvider.deposits.isEmpty) {
+      await _depositProvider.getDeposits();
+    }
+    final match = _depositProvider.deposits.where((d) => d.id == depositId);
+    if (match.isEmpty) {
+      _openNotificationsTab(navigator);
+      return;
+    }
+
+    const sensorIndex = {"HC-SR04": 0, "PH-4502C": 1, "TS300B": 2};
+    final paramIndex = sensorIndex[data['sensorType']?.toString()] ?? 0;
+    navigator.pushNamed(
+      AppRouter.detailScreen,
+      arguments: {"deposit": match.first, "initialParameterIndex": paramIndex},
+    );
   }
 
   @override
   void dispose() {
+    _tapSubscription?.cancel();
     if (_authListener != null) {
       widget.savedAuthProvider.removeListener(_authListener!);
     }
@@ -265,7 +332,9 @@ class _MainAppState extends State<MainApp> {
                           ),
                         ),
                       ),
-                      NetworkValidator(screen: child ?? const SizedBox.shrink()),
+                      NetworkValidator(
+                        screen: child ?? const SizedBox.shrink(),
+                      ),
                     ],
                   ),
                 ),

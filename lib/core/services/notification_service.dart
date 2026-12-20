@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/foundation.dart';
@@ -30,6 +31,23 @@ class NotificationService {
   Stream<RemoteMessage> get onMessageReceived =>
       _messageStreamController.stream;
 
+  // Stream para navegar al tocar una notificación (primer plano, fondo o cerrada).
+  final StreamController<Map<String, dynamic>> _tapStreamController =
+      StreamController<Map<String, dynamic>>.broadcast();
+  Stream<Map<String, dynamic>> get onNotificationTap =>
+      _tapStreamController.stream;
+  Map<String, dynamic>? _pendingTapData;
+
+  Map<String, dynamic>? peekPendingTap() => _pendingTapData;
+
+  Map<String, dynamic>? consumePendingTap() {
+    final data = _pendingTapData;
+    _pendingTapData = null;
+    return data;
+  }
+
+  bool _initialized = false;
+
   // Canal de notificaciones para Android (alta importancia)
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     'high_importance_channel', // id
@@ -41,6 +59,8 @@ class NotificationService {
 
   // Inicializa los servicios de notificaciones (Firebase Messaging y Notificaciones Locales).
   Future<void> initialize() async {
+    if (_initialized) return;
+    _initialized = true;
     // Configura el handler de segundo plano
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
@@ -117,8 +137,12 @@ class NotificationService {
     final AndroidNotification? android = message.notification?.android;
 
     if (notification != null && android != null && !kIsWeb) {
+      final String? tag = message.data['tag']?.toString();
+      final int notificationId =
+          (tag ?? '${notification.title}:${notification.body}').hashCode &
+          0x7fffffff;
       _localNotifications.show(
-        id: notification.hashCode,
+        id: notificationId,
         title: notification.title,
         body: notification.body,
         notificationDetails: NotificationDetails(
@@ -127,6 +151,7 @@ class NotificationService {
             _channel.name,
             channelDescription: _channel.description,
             icon: android.smallIcon ?? '@mipmap/ic_launcher',
+            tag: tag,
           ),
           iOS: const DarwinNotificationDetails(
             presentAlert: true,
@@ -134,7 +159,7 @@ class NotificationService {
             presentSound: true,
           ),
         ),
-        payload: message.data.toString(),
+        payload: jsonEncode(message.data),
       );
     }
   }
@@ -145,8 +170,22 @@ class NotificationService {
   }
 
   // Maneja el clic en una notificación local flotante producida en primer plano.
-  void _onDidReceiveNotificationResponse(NotificationResponse details) {}
+  void _onDidReceiveNotificationResponse(NotificationResponse details) {
+    final raw = details.payload;
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) _handleNotificationClick(decoded);
+    } catch (_) {}
+  }
 
   // Procesa los datos adjuntos de la notificación cliqueada.
-  void _handleNotificationClick(Map<String, dynamic> data) {}
+  void _handleNotificationClick(Map<String, dynamic> data) {
+    if (data.isEmpty) return;
+    if (_tapStreamController.hasListener) {
+      _tapStreamController.add(data);
+    } else {
+      _pendingTapData = data;
+    }
+  }
 }
