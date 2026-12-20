@@ -67,13 +67,13 @@ class DepositSnapshot {
 
   bool get hasSecondary => activeSecondaryIndices.isNotEmpty;
 
-  // Indica si la lectura está fuera de los umbrales configurados.
+  // Indica si la lectura alcanzó o salió de los umbrales configurados.
   bool isOutOfRange(int index) {
     final sensor = sensorAt(index);
     final value = valueAt(index);
     final min = sensor?.minValue;
     final max = sensor?.maxValue;
-    return (min != null && value < min) || (max != null && value > max);
+    return (min != null && value <= min) || (max != null && value >= max);
   }
 
   // Proporción de llenado del indicador circular (el nivel se mide sobre 100 %).

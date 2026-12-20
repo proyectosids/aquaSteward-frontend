@@ -36,6 +36,10 @@ class DepositModel extends Deposit {
           "unit": s.unit,
           "min_value": s.minValue,
           "max_value": s.maxValue,
+          if (s.alertRules != null)
+            "alert_rules": s.alertRules!
+                .map((r) => {"condition": r.condition, "value": r.value})
+                .toList(),
         };
       }).toList(),
     };
@@ -89,6 +93,7 @@ class DepositModel extends Deposit {
           unit: s.unit,
           minValue: s.minValue,
           maxValue: s.maxValue,
+          alertRules: s.alertRules,
         );
       }).toList(),
     );

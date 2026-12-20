@@ -1,7 +1,7 @@
 extension NumFormatExtension on num {
-  // Redondea un número a máximo 1 decimal sin mostrar .0 en enteros.
+  // Redondea primero a máximo 1 decimal y omite .0 en enteros (ej. 5.00001 -> "5", 9.7999 -> "9.8").
   String toCleanString({int maxDecimals = 1}) {
-    // Se comprueba si el número es entero. Si lo es, se convierte a int y se retorna como String. De lo contrario, se convierte a String con la precisión deseada.
-    return this % 1 == 0 ? toInt().toString() : toStringAsFixed(maxDecimals);
+    final rounded = double.parse(toStringAsFixed(maxDecimals));
+    return rounded % 1 == 0 ? rounded.toInt().toString() : rounded.toStringAsFixed(maxDecimals);
   }
 }

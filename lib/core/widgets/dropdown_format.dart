@@ -11,6 +11,7 @@ class DropdownFormat<T> extends StatelessWidget {
   final Widget? prefixIcon;
   final String? Function(T?)? validator;
   final bool isExpanded;
+  final DropdownButtonBuilder? selectedItemBuilder;
 
   const DropdownFormat({
     super.key,
@@ -22,6 +23,7 @@ class DropdownFormat<T> extends StatelessWidget {
     this.prefixIcon,
     this.validator,
     this.isExpanded = true,
+    this.selectedItemBuilder,
   });
 
   @override
@@ -32,6 +34,7 @@ class DropdownFormat<T> extends StatelessWidget {
       borderRadius: BorderRadius.circular(14),
       initialValue: value,
       items: items,
+      selectedItemBuilder: selectedItemBuilder,
       onChanged: onChanged,
       validator: validator,
       isExpanded: isExpanded,

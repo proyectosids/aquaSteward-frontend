@@ -1031,4 +1031,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get miembros_agregar_titulo => 'Add member';
+
+  @override
+  String get alertas_desc =>
+      'Tap an alert to edit it or add up to 4 per sensor.';
+
+  @override
+  String alertas_editar_titulo(Object sensor) {
+    return 'Edit $sensor alert';
+  }
+
+  @override
+  String alertas_nueva_titulo(Object sensor) {
+    return 'New $sensor alert';
+  }
+
+  @override
+  String get alertas_eliminar => 'Delete alert';
 }

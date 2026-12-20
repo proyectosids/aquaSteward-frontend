@@ -6,7 +6,9 @@ import 'package:aqua_steward/core/theme/app_icon.dart';
 import 'package:aqua_steward/core/theme/app_padding.dart';
 import 'package:aqua_steward/core/theme/app_sizedbox.dart';
 import 'package:aqua_steward/core/utils/app_validators.dart';
+import 'package:aqua_steward/core/extensions/to_clean_string.dart';
 import 'package:aqua_steward/core/widgets/button_format.dart';
+import 'package:aqua_steward/core/widgets/filter_chip_format.dart';
 import 'package:aqua_steward/core/widgets/container_formart.dart';
 import 'package:aqua_steward/core/widgets/container_list_tile.dart';
 import 'package:aqua_steward/core/widgets/icon_format.dart';
@@ -20,7 +22,6 @@ import 'package:aqua_steward/features/auth/presentation/providers/auth_provider.
 import 'package:aqua_steward/features/deposit/domain/entities/deposit.dart';
 import 'package:aqua_steward/features/deposit/domain/entities/sensor.dart';
 import 'package:aqua_steward/features/deposit/presentation/providers/deposit_provider.dart';
-import 'package:aqua_steward/features/deposit/presentation/widgets/slider_format.dart';
 import 'package:aqua_steward/core/utils/permission_service.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter/material.dart';
@@ -57,10 +58,36 @@ class _DepositScreenState extends State<DepositScreen> {
   late double _depositHeight;
   late double _fillGap;
 
-  // Umbrales de alerta.
-  late RangeValues _levelRange;
-  late RangeValues _phRange;
-  late double _maxTurbidity;
+  // Reglas de alerta por sensor (2 predeterminadas, hasta 4).
+  late Map<String, List<AlertRule>> _alertRules;
+
+  List<AlertRule> _normalizeRules(List<AlertRule> rules) {
+    final seen = <double>{};
+    final cleaned = <AlertRule>[];
+    for (final r in rules) {
+      final rounded = double.parse(r.value.toCleanString());
+      if (seen.add(rounded))
+        cleaned.add(AlertRule(condition: r.condition, value: rounded));
+    }
+    cleaned.sort((a, b) => a.value.compareTo(b.value));
+    return cleaned;
+  }
+
+  List<AlertRule> _initRules(Sensor? sensor, List<AlertRule> defaults) {
+    if (sensor?.alertRules != null && sensor!.alertRules!.isNotEmpty) {
+      return _normalizeRules(sensor.alertRules!);
+    }
+    if (sensor != null) {
+      final derived = <AlertRule>[
+        if (sensor.minValue != null)
+          AlertRule(condition: "lte", value: sensor.minValue!),
+        if (sensor.maxValue != null)
+          AlertRule(condition: "gte", value: sensor.maxValue!),
+      ];
+      if (derived.isNotEmpty) return _normalizeRules(derived);
+    }
+    return _normalizeRules(defaults);
+  }
 
   @override
   void initState() {
@@ -92,24 +119,41 @@ class _DepositScreenState extends State<DepositScreen> {
       _latitude = deposit.latitude;
       _longitude = deposit.longitude;
 
-      // Lee los umbrales existentes de cada sensor.
-      final double levelMin = levelSensor?.minValue ?? 10.0;
-      final double levelMax = levelSensor?.maxValue ?? 90.0;
-      final double phMin = phSensor?.minValue ?? 6.5;
-      final double phMax = phSensor?.maxValue ?? 8.5;
-      _maxTurbidity = turbiditySensor?.maxValue ?? 5.0;
-
-      _levelRange = RangeValues(levelMin, levelMax);
-      _phRange = RangeValues(phMin, phMax);
+      // Carga las alertas existentes o deriva desde los límites guardados.
+      _alertRules = {
+        SensorTypes.level: _initRules(levelSensor, const [
+          AlertRule(condition: "eq", value: 10),
+          AlertRule(condition: "eq", value: 90),
+        ]),
+        SensorTypes.ph: _initRules(phSensor, const [
+          AlertRule(condition: "eq", value: 6.5),
+          AlertRule(condition: "eq", value: 8.5),
+        ]),
+        SensorTypes.turbidity: _initRules(turbiditySensor, const [
+          AlertRule(condition: "eq", value: 5),
+          AlertRule(condition: "eq", value: 100),
+        ]),
+      };
     } else {
-      // Modo creación: valores por defecto.
+      // Modo creación: 2 alertas predeterminadas por sensor.
       _switchValues = [true, false, false];
       _depositCapacity = 100;
       _depositHeight = 50;
       _fillGap = 10;
-      _levelRange = const RangeValues(10.0, 90.0);
-      _phRange = const RangeValues(6.5, 8.5);
-      _maxTurbidity = 5.0;
+      _alertRules = {
+        SensorTypes.level: [
+          const AlertRule(condition: "eq", value: 10),
+          const AlertRule(condition: "eq", value: 90),
+        ],
+        SensorTypes.ph: [
+          const AlertRule(condition: "eq", value: 6.5),
+          const AlertRule(condition: "eq", value: 8.5),
+        ],
+        SensorTypes.turbidity: [
+          const AlertRule(condition: "eq", value: 5),
+          const AlertRule(condition: "eq", value: 100),
+        ],
+      };
     }
   }
 
@@ -120,31 +164,42 @@ class _DepositScreenState extends State<DepositScreen> {
     super.dispose();
   }
 
-  // Construye la lista de sensores con sus estados y umbrales actualizados.
-  List<Sensor> _buildSensors() {
-    return [
-      Sensor(
-        type: SensorTypes.level,
-        state: _switchValues[0],
-        unit: "L",
-        minValue: _levelRange.start,
-        maxValue: _levelRange.end,
-      ),
-      Sensor(
-        type: SensorTypes.ph,
-        state: _switchValues[1],
-        unit: "pH",
-        minValue: _phRange.start,
-        maxValue: _phRange.end,
-      ),
-      Sensor(
-        type: SensorTypes.turbidity,
-        state: _switchValues[2],
-        unit: "NTU",
-        maxValue: _maxTurbidity,
-      ),
-    ];
+  Sensor _buildSensor(
+    String type,
+    bool active,
+    String unit,
+    double fallbackMax, {
+    bool includeMin = true,
+  }) {
+    final rules = _alertRules[type] ?? [];
+    final ltes = rules.where((r) => r.condition == "lte").map((r) => r.value);
+    final gtes = rules.where((r) => r.condition == "gte").map((r) => r.value);
+    return Sensor(
+      type: type,
+      state: active,
+      unit: unit,
+      minValue: includeMin && ltes.isNotEmpty
+          ? ltes.reduce((a, b) => a < b ? a : b)
+          : null,
+      maxValue: gtes.isNotEmpty
+          ? gtes.reduce((a, b) => a > b ? a : b)
+          : fallbackMax,
+      alertRules: rules,
+    );
   }
+
+  // Construye la lista de sensores con sus estados y alertas actualizadas.
+  List<Sensor> _buildSensors() => [
+    _buildSensor(SensorTypes.level, _switchValues[0], "L", 100),
+    _buildSensor(SensorTypes.ph, _switchValues[1], "pH", 14),
+    _buildSensor(
+      SensorTypes.turbidity,
+      _switchValues[2],
+      "NTU",
+      3000,
+      includeMin: false,
+    ),
+  ];
 
   Future<void> _getCurrentLocation() async {
     setState(() => _isGettingLocation = true);
@@ -673,7 +728,7 @@ class _DepositScreenState extends State<DepositScreen> {
           ],
         ),
 
-        // Umbrales de Alerta si está activo al menos un sensor
+        // Alertas por sensor (2 predeterminadas, hasta 4) sin sliders redundantes
         if (_switchValues[0] || _switchValues[1] || _switchValues[2]) ...[
           TextFormat(
             text: context.l10n.comun_umbrales,
@@ -681,53 +736,126 @@ class _DepositScreenState extends State<DepositScreen> {
             type: "subtitle",
           ),
           TextFormat(
-            text: context.l10n.umbrales_desc,
+            text: context.l10n.alertas_desc,
             context: context,
             alignCenter: true,
             type: "bodySecondary",
           ),
           AppSizedBox.height12,
-          ContainerFormat(
+          _buildAlertsContainer(context),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildAlertsContainer(BuildContext context) {
+    final configs = [
+      (
+        0,
+        SensorTypes.level,
+        context.l10n.sensor_nivel,
+        "%",
+        0.0,
+        100.0,
+        false,
+        20.0,
+      ),
+      (1, SensorTypes.ph, context.l10n.sensor_ph, "pH", 0.0, 14.0, true, 6.5),
+      (
+        2,
+        SensorTypes.turbidity,
+        context.l10n.sensor_turbidez,
+        "NTU",
+        0.0,
+        3000.0,
+        false,
+        3000.0,
+      ),
+    ];
+    final activeConfigs = configs.where((c) => _switchValues[c.$1]).toList();
+
+    return ContainerFormat(
+      children: [
+        for (int idx = 0; idx < activeConfigs.length; idx++) ...[
+          if (idx > 0)
+            Divider(height: 24, color: AppColor.tonalBorder(context)),
+          _buildSensorAlertRow(context, activeConfigs[idx]),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSensorAlertRow(
+    BuildContext context,
+    (int, String, String, String, double, double, bool, double) cfg,
+  ) {
+    final rules = _alertRules[cfg.$2] ?? [];
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextFormat(
+            text: "${cfg.$3} (${cfg.$4})",
+            context: context,
+            type: "body",
+          ),
+          AppSizedBox.height8,
+          Wrap(
+            alignment: WrapAlignment.start,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 8,
             children: [
-              // Slider de nivel visible si el sensor de nivel está activo
-              if (_switchValues[0])
-                SliderFormat(
-                  min: 10,
-                  max: 90,
-                  divisions: 80,
-                  labelLimit: context.l10n.umbrales_nivel_permitido,
-                  unit: "%",
-                  rangeValues: _levelRange,
-                  onChanged: (val) => setState(() => _levelRange = val),
+              for (int i = 0; i < rules.length; i++)
+                FilterChipFormat(
+                  label: "${rules[i].value.toCleanString()} ${cfg.$4}",
+                  isSelected: false,
+                  onSelected: (_) => ValueDialog.show(
+                    context: context,
+                    title: context.l10n.alertas_editar_titulo(cfg.$3),
+                    valueDefault: rules[i].value,
+                    min: cfg.$5,
+                    max: cfg.$6,
+                    unit: cfg.$4,
+                    allowDecimals: cfg.$7,
+                    onSaved: (val) => setState(() {
+                      final list = List<AlertRule>.from(
+                        _alertRules[cfg.$2] ?? [],
+                      );
+                      list[i] = AlertRule(condition: "eq", value: val);
+                      _alertRules[cfg.$2] = _normalizeRules(list);
+                    }),
+                    onDeleted: () =>
+                        setState(() => _alertRules[cfg.$2]?.removeAt(i)),
+                  ),
                 ),
-              // Slider de pH visible si el sensor de pH está activo
-              if (_switchValues[1])
-                SliderFormat(
-                  min: 0,
-                  max: 14,
-                  divisions: 140,
-                  labelLimit: context.l10n.umbrales_ph_optimo,
-                  unit: "pH",
-                  rangeValues: _phRange,
-                  allowDecimals: true,
-                  onChanged: (val) => setState(() => _phRange = val),
-                ),
-              // Slider de turbidez visible si el sensor de turbidez está activo
-              if (_switchValues[2])
-                SliderFormat(
-                  isSingle: true,
-                  min: 0,
-                  max: 3000,
-                  divisions: 60,
-                  labelLimit: context.l10n.umbrales_turbidez_maxima,
-                  unit: "NTU",
-                  valueDefault: _maxTurbidity,
-                  onChanged: (val) => setState(() => _maxTurbidity = val),
+              if (rules.length < 4)
+                ButtonFormat(
+                  type: "icon",
+                  icon: AppIcon.add,
+                  onConfirm: () => ValueDialog.show(
+                    context: context,
+                    title: context.l10n.alertas_nueva_titulo(cfg.$3),
+                    valueDefault: cfg.$8,
+                    min: cfg.$5,
+                    max: cfg.$6,
+                    unit: cfg.$4,
+                    allowDecimals: cfg.$7,
+                    onSaved: (val) => setState(() {
+                      final list = List<AlertRule>.from(
+                        _alertRules.putIfAbsent(cfg.$2, () => []),
+                      );
+                      if (list.length < 4) {
+                        list.add(AlertRule(condition: "eq", value: val));
+                      }
+                      _alertRules[cfg.$2] = _normalizeRules(list);
+                    }),
+                  ),
                 ),
             ],
           ),
         ],
-      ],
+      ),
     );
   }
 }

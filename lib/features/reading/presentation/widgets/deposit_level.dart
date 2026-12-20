@@ -254,7 +254,7 @@ class _WebTankPainter extends CustomPainter {
 
     final textPainter = TextPainter(
       text: TextSpan(
-        text: "${levelPercent.round()} %",
+        text: "${levelPercent.toCleanString()} %",
         style: const TextStyle(
           color: Colors.white,
           fontSize: 34,

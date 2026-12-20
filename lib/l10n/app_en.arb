@@ -357,5 +357,9 @@
   "comun_generar": "Generate",
   "csv_nota_desc": "Download the reading history in CSV format.",
   "pdf_nota_desc": "Configure and generate a PDF report.",
-  "miembros_agregar_titulo": "Add member"
+  "miembros_agregar_titulo": "Add member",
+  "alertas_desc": "Tap an alert to edit it or add up to 4 per sensor.",
+  "alertas_editar_titulo": "Edit {sensor} alert",
+  "alertas_nueva_titulo": "New {sensor} alert",
+  "alertas_eliminar": "Delete alert"
 }

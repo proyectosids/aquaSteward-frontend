@@ -1933,6 +1933,30 @@ abstract class AppLocalizations {
   /// In es, this message translates to:
   /// **'Agregar miembro'**
   String get miembros_agregar_titulo;
+
+  /// No description provided for @alertas_desc.
+  ///
+  /// In es, this message translates to:
+  /// **'Toca una alerta para editarla o agrega hasta 4 por sensor.'**
+  String get alertas_desc;
+
+  /// No description provided for @alertas_editar_titulo.
+  ///
+  /// In es, this message translates to:
+  /// **'Editar alerta de {sensor}'**
+  String alertas_editar_titulo(Object sensor);
+
+  /// No description provided for @alertas_nueva_titulo.
+  ///
+  /// In es, this message translates to:
+  /// **'Nueva alerta de {sensor}'**
+  String alertas_nueva_titulo(Object sensor);
+
+  /// No description provided for @alertas_eliminar.
+  ///
+  /// In es, this message translates to:
+  /// **'Eliminar alerta'**
+  String get alertas_eliminar;
 }
 
 class _AppLocalizationsDelegate
