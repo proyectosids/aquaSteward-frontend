@@ -1,7 +1,4 @@
-import 'dart:math' as math;
 import 'package:aqua_steward/core/router/app_router.dart';
-import 'package:aqua_steward/core/theme/app_padding.dart';
-import 'package:aqua_steward/core/theme/app_sizedbox.dart';
 import 'package:aqua_steward/core/utils/app_validators.dart';
 import 'package:aqua_steward/core/widgets/button_format.dart';
 import 'package:aqua_steward/core/error/result_handler.dart';
@@ -40,34 +37,15 @@ class ConfirmationScreen extends StatefulWidget {
   State<ConfirmationScreen> createState() => _ConfirmationScreenState();
 }
 
-class _ConfirmationScreenState extends State<ConfirmationScreen>
-    with SingleTickerProviderStateMixin {
+class _ConfirmationScreenState extends State<ConfirmationScreen> {
   final GlobalKey<FormState> formKey = GlobalKey<FormState>();
-  final List<FocusNode> _focusNodes = List.generate(4, (index) => FocusNode());
-  final List<TextEditingController> _controllers = List.generate(
-    4,
-    (index) => TextEditingController(),
-  );
-  late final AnimationController _wave = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 600),
-  );
+  String _otp = '';
   bool _isSuccess = false;
-
-  @override
-  void dispose() {
-    _wave.dispose();
-    for (var focusNode in _focusNodes) {
-      focusNode.dispose();
-    }
-    for (var controller in _controllers) {
-      controller.dispose();
-    }
-    super.dispose();
-  }
+  bool _isError = false;
 
   Future<void> _handleConfirm() async {
-    final String otp = _controllers.map((c) => c.text.trim()).join();
+    FocusScope.of(context).unfocus();
+    final String otp = _otp.trim();
     final String targetEmail = widget.email ?? "";
 
     if (otp.length < 4) {
@@ -89,11 +67,16 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
 
     if (!mounted) return;
 
-    if (!context.processResult(verifyResult)) return;
+    if (!context.processResult(verifyResult)) {
+      setState(() => _isError = true);
+      await Future.delayed(const Duration(milliseconds: 650));
+      if (mounted) setState(() => _isError = false);
+      return;
+    }
 
-    // Ola verde de éxito sobre las celdas individuales antes de avanzar.
+    // Activa la ola verde encapsulada en cada TextFieldFormat antes de avanzar.
     setState(() => _isSuccess = true);
-    await _wave.forward(from: 0);
+    await Future.delayed(const Duration(milliseconds: 600));
     if (!mounted) return;
 
     // Si viene del flujo de registro (name/lastName/password presentes)
@@ -171,49 +154,11 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
       cardOnly: widget.cardOnly,
       onBack: widget.onBack,
       children: [
-        Padding(
-          padding: AppPadding.symmetric8_0,
-          child: AnimatedBuilder(
-            animation: _wave,
-            builder: (context, _) => Row(
-              children: [
-                for (int i = 0; i < 4; i++) ...[
-                  Expanded(
-                    child: () {
-                      final start = (i * 0.55) / 4;
-                      final t = _isSuccess
-                          ? Curves.easeOutCubic.transform(
-                              ((_wave.value - start) / 0.45).clamp(0.0, 1.0),
-                            )
-                          : 0.0;
-                      return Transform.translate(
-                        offset: Offset(
-                          0,
-                          _isSuccess ? math.sin(t * math.pi) * -9.0 : 0.0,
-                        ),
-                        child: TextFieldFormat(
-                          maxLength: 1,
-                          focusNode: _focusNodes[i],
-                          keyboardType: TextInputType.number,
-                          isSuccess: _isSuccess && t > 0.12,
-                          validator: (val) =>
-                              AppValidators.validateRequired(context, val),
-                          controller: _controllers[i],
-                          onPaste: (text) {
-                            final digits = text.replaceAll(RegExp(r'\D'), '');
-                            for (int j = 0; j < 4 && j < digits.length; j++) {
-                              _controllers[j].text = digits[j];
-                            }
-                          },
-                        ),
-                      );
-                    }(),
-                  ),
-                  if (i < 3) AppSizedBox.width16,
-                ],
-              ],
-            ),
-          ),
+        TextFieldFormat.code(
+          isSuccess: _isSuccess,
+          isError: _isError,
+          onChanged: (code) => _otp = code,
+          validator: (val) => AppValidators.validateRequired(context, val),
         ),
         Consumer<AuthProvider>(
           builder: (context, authProvider, _) => ButtonFormat(
@@ -221,6 +166,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen>
             formKey: formKey,
             label: context.l10n.comun_confirmar,
             isLoading: authProvider.isLoading,
+            isError: authProvider.hasError || _isError,
             onConfirm: _handleConfirm,
           ),
         ),

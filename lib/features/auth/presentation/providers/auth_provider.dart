@@ -28,6 +28,9 @@ class AuthProvider extends ChangeNotifier {
   bool _isLoading = false;
   bool get isLoading => _isLoading;
 
+  bool _hasError = false;
+  bool get hasError => _hasError;
+
   AuthProvider({
     required SigninUseCase signinUseCase,
     required SignupUseCase signupUseCase,
@@ -246,11 +249,14 @@ class AuthProvider extends ChangeNotifier {
     required String otp,
   }) async {
     _isLoading = true;
+    _hasError = false;
     notifyListeners();
     try {
       final result = await _verifyOtpUseCase(email: email, otp: otp);
+      _hasError = result.isFailure;
       return result;
     } catch (e) {
+      _hasError = true;
       return Result.failure(e.toString());
     } finally {
       _isLoading = false;
