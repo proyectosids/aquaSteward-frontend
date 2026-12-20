@@ -35,8 +35,17 @@ class MapDeposit extends StatefulWidget {
   State<MapDeposit> createState() => _MapDepositState();
 }
 
+class _CachedRoute {
+  final List<LatLng> points;
+  final DateTime expiresAt;
+  const _CachedRoute(this.points, this.expiresAt);
+}
+
 class _MapDepositState extends State<MapDeposit>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, AutomaticKeepAliveClientMixin {
+  static const _routeCacheTtl = Duration(minutes: 5);
+  static final Map<String, _CachedRoute> _routeCache = {};
+
   _MapStyle _style = _MapStyle.auto;
   List<LatLng> _routePoints = const [];
   bool _loadingRoute = false;
@@ -47,9 +56,18 @@ class _MapDepositState extends State<MapDeposit>
   );
 
   @override
+  bool get wantKeepAlive => true;
+
+  String get _cacheKey =>
+      '${widget.depositLocation.latitude.toStringAsFixed(5)},${widget.depositLocation.longitude.toStringAsFixed(5)}';
+
+  @override
   void initState() {
     super.initState();
-    if (widget.interactive && widget.showUserLocation) {
+    final cached = _routeCache[_cacheKey];
+    if (cached != null && DateTime.now().isBefore(cached.expiresAt)) {
+      _routePoints = cached.points;
+    } else if (widget.interactive && widget.showUserLocation) {
       _loadRoute();
     }
   }
@@ -107,6 +125,7 @@ class _MapDepositState extends State<MapDeposit>
           .map((c) => LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble()))
           .toList();
 
+      _routeCache[_cacheKey] = _CachedRoute(points, DateTime.now().add(_routeCacheTtl));
       setState(() => _routePoints = points);
 
       if (_mapReady && points.length >= 2) {
@@ -161,6 +180,7 @@ class _MapDepositState extends State<MapDeposit>
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final isDarkTheme = Theme.of(context).brightness == Brightness.dark;
 
     return ClipRRect(
