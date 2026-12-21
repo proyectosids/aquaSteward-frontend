@@ -331,7 +331,10 @@ class _PondRipplePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final maxR = size.longestSide * 0.42;
     for (final r in ripples) {
-      final raw = ((elapsed - r.startedAt).inMilliseconds / lifeMs).clamp(0.0, 1.0);
+      final raw = ((elapsed - r.startedAt).inMilliseconds / lifeMs).clamp(
+        0.0,
+        1.0,
+      );
       for (var ring = 0; ring < 3; ring++) {
         final t = ((raw - ring * 0.14) / 0.72).clamp(0.0, 1.0);
         if (t <= 0 || t >= 1) continue;

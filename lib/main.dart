@@ -8,6 +8,7 @@ import 'package:aqua_steward/core/storage/language_storage.dart';
 import 'package:aqua_steward/core/storage/theme_storage.dart';
 import 'package:aqua_steward/core/widgets/theme_reveal_overlay.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -25,6 +26,10 @@ late PackageInfo packageInfo;
 Future<void> main() async {
   // Se inicializa Flutter antes de acceder a plugins nativos.
   WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(systemNavigationBarColor: Colors.transparent),
+  );
 
   // Inicializar Firebase y el servicio de notificaciones.
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);

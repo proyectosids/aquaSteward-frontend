@@ -50,9 +50,9 @@ class BottomBarFormat extends StatelessWidget {
         child: Container(
           margin: const EdgeInsets.only(bottom: 10, left: 16, right: 16),
           height: MediaQuery.textScalerOf(context).scale(60).clamp(60.0, 74.0),
-          decoration: AppColor.glassDecoration(
-            context,
+          decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
+            boxShadow: AppColor.glassDecoration(context).boxShadow,
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(999),
@@ -61,7 +61,12 @@ class BottomBarFormat extends StatelessWidget {
                 sigmaX: AppColor.glassBlur,
                 sigmaY: AppColor.glassBlur,
               ),
-              child: LayoutBuilder(
+              child: DecoratedBox(
+                decoration: AppColor.glassDecoration(
+                  context,
+                  borderRadius: BorderRadius.circular(999),
+                ).copyWith(boxShadow: const []),
+                child: LayoutBuilder(
                 builder: (context, constraints) {
                   final innerWidth = constraints.maxWidth - (_innerPadding * 2);
                   final unitWidth = innerWidth / totalWeight;
@@ -124,6 +129,7 @@ class BottomBarFormat extends StatelessWidget {
                     ],
                   );
                 },
+              ),
               ),
             ),
           ),

@@ -22,6 +22,9 @@ class AppSafe extends StatelessWidget {
       content = LayoutBuilder(
         builder: (context, constraints) {
           final scrollContent = SingleChildScrollView(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.paddingOf(context).bottom + 12,
+            ),
             // Permitirá deslizar o refrescar siempre.
             physics: const AlwaysScrollableScrollPhysics(),
             // Se asegura que el contenido no se desborde en pantallas pequeñas.
@@ -51,6 +54,6 @@ class AppSafe extends StatelessWidget {
       );
     }
 
-    return SafeArea(child: content);
+    return SafeArea(bottom: !isScrollable, child: content);
   }
 }

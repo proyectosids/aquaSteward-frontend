@@ -1,4 +1,5 @@
 import 'package:aqua_steward/core/theme/app_border.dart';
+import 'package:aqua_steward/core/theme/app_icon.dart';
 import 'package:aqua_steward/core/theme/app_padding.dart';
 import 'package:aqua_steward/core/theme/app_sizedbox.dart';
 import 'package:aqua_steward/core/widgets/container_formart.dart';
@@ -26,7 +27,7 @@ class DepositSkeleton extends StatelessWidget {
                   context: context,
                   type: "titleSmall",
                 ),
-                const Icon(Icons.more_vert),
+                AppIcon.moreHoriz,
               ],
             ),
           ),

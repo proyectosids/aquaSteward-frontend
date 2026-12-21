@@ -87,25 +87,27 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 onPressed: _handleSelectTab,
                 items: items,
               ),
-            // Pestañas pre-montadas con Offstage para evitar lag en el primer toque.
+            // Pestañas pre-montadas con Offstage y aisladas con RepaintBoundary para evitar lag del blur.
             Expanded(
               key: const ValueKey("pages"),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  for (final (i, page) in [
-                    (0, DashboardScreen(switchValues: widget.switchValues)),
-                    (1, const NotificationScreen()),
-                    (2, const ProfileScreen()),
-                  ])
-                    Offstage(
-                      offstage: _currentIndex != i,
-                      child: IgnorePointer(
-                        ignoring: _currentIndex != i,
-                        child: page,
+              child: RepaintBoundary(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    for (final (i, page) in [
+                      (0, DashboardScreen(switchValues: widget.switchValues)),
+                      (1, const NotificationScreen()),
+                      (2, const ProfileScreen()),
+                    ])
+                      Offstage(
+                        offstage: _currentIndex != i,
+                        child: IgnorePointer(
+                          ignoring: _currentIndex != i,
+                          child: page,
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
