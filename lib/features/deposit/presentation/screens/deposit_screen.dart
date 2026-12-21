@@ -22,6 +22,9 @@ import 'package:aqua_steward/features/auth/presentation/providers/auth_provider.
 import 'package:aqua_steward/features/deposit/domain/entities/deposit.dart';
 import 'package:aqua_steward/features/deposit/domain/entities/sensor.dart';
 import 'package:aqua_steward/features/deposit/presentation/providers/deposit_provider.dart';
+import 'package:aqua_steward/features/reading/presentation/widgets/map_deposit.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:aqua_steward/core/utils/permission_service.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter/material.dart';
@@ -39,6 +42,7 @@ class _DepositScreenState extends State<DepositScreen> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _ipController = TextEditingController();
   final TextEditingController _nameController = TextEditingController();
+  final MapController _mapController = MapController();
   bool _showManualMac = false;
   double? _latitude;
   double? _longitude;
@@ -161,6 +165,7 @@ class _DepositScreenState extends State<DepositScreen> {
   void dispose() {
     _ipController.dispose();
     _nameController.dispose();
+    _mapController.dispose();
     super.dispose();
   }
 
@@ -682,37 +687,48 @@ class _DepositScreenState extends State<DepositScreen> {
         AppSizedBox.height12,
         ContainerFormat(
           children: [
-            Padding(
-              padding: AppPadding.symmetric0_8,
-              child: Row(
-                children: [
-                  const IconFormat(icon: AppIcon.locationOnOutlined),
-                  AppSizedBox.width8,
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        TextFormat(
-                          text: _latitude != null && _longitude != null
-                              ? "${_latitude!.toStringAsFixed(4)}, ${_longitude!.toStringAsFixed(4)}"
-                              : context.l10n.ubicacion_no_disponible,
-                          context: context,
-                          type: "body",
-                        ),
-                        AppSizedBox.height8,
-                        TextFormat(
-                          text: _latitude != null && _longitude != null
-                              ? context.l10n.ubicacion_configurada
-                              : context.l10n.deposito_sin_ubicacion,
-                          context: context,
-                          type: "bodySecondary",
-                        ),
-                      ],
+            if (_latitude != null && _longitude != null)
+              SizedBox(
+                height: 200,
+                child: MapDeposit(
+                  key: ValueKey('$_latitude,$_longitude'),
+                  mapController: _mapController,
+                  depositLocation: LatLng(_latitude!, _longitude!),
+                  depositName: _nameController.text.trim().isEmpty
+                      ? null
+                      : _nameController.text.trim(),
+                  interactive: true,
+                  showUserLocation: false,
+                ),
+              )
+            else
+              Padding(
+                padding: AppPadding.symmetric0_8,
+                child: Row(
+                  children: [
+                    const IconFormat(icon: AppIcon.locationOnOutlined),
+                    AppSizedBox.width8,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          TextFormat(
+                            text: context.l10n.ubicacion_no_disponible,
+                            context: context,
+                            type: "body",
+                          ),
+                          AppSizedBox.height8,
+                          TextFormat(
+                            text: context.l10n.deposito_sin_ubicacion,
+                            context: context,
+                            type: "bodySecondary",
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
             AppSizedBox.height8,
             Align(
               alignment: Alignment.centerRight,

@@ -50,6 +50,7 @@ class _MapDepositState extends State<MapDeposit>
   List<LatLng> _routePoints = const [];
   bool _loadingRoute = false;
   bool _mapReady = false;
+  bool _hasLocationPermission = false;
   late final AnimationController _cameraAnim = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 700),
@@ -64,11 +65,26 @@ class _MapDepositState extends State<MapDeposit>
   @override
   void initState() {
     super.initState();
-    final cached = _routeCache[_cacheKey];
-    if (cached != null && DateTime.now().isBefore(cached.expiresAt)) {
-      _routePoints = cached.points;
-    } else if (widget.interactive && widget.showUserLocation) {
-      _loadRoute();
+    if (widget.showUserLocation) {
+      final cached = _routeCache[_cacheKey];
+      if (cached != null && DateTime.now().isBefore(cached.expiresAt)) {
+        _routePoints = cached.points;
+      }
+      _initLocationAndRoute(hasCachedRoute: _routePoints.length >= 2);
+    }
+  }
+
+  Future<void> _initLocationAndRoute({required bool hasCachedRoute}) async {
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+    final granted = permission == LocationPermission.always ||
+        permission == LocationPermission.whileInUse;
+    if (!mounted || !granted) return;
+    setState(() => _hasLocationPermission = true);
+    if (widget.interactive && !hasCachedRoute) {
+      await _loadRoute();
     }
   }
 
@@ -122,10 +138,15 @@ class _MapDepositState extends State<MapDeposit>
       final route = routes.first as Map<String, dynamic>;
       final coords = route['geometry']['coordinates'] as List<dynamic>;
       final points = coords
-          .map((c) => LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble()))
+          .map(
+            (c) => LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble()),
+          )
           .toList();
 
-      _routeCache[_cacheKey] = _CachedRoute(points, DateTime.now().add(_routeCacheTtl));
+      _routeCache[_cacheKey] = _CachedRoute(
+        points,
+        DateTime.now().add(_routeCacheTtl),
+      );
       setState(() => _routePoints = points);
 
       if (_mapReady && points.length >= 2) {
@@ -238,7 +259,7 @@ class _MapDepositState extends State<MapDeposit>
                   ),
                 ],
               ),
-              if (widget.showUserLocation)
+              if (widget.showUserLocation && _hasLocationPermission)
                 const CurrentLocationLayer(
                   style: LocationMarkerStyle(
                     marker: DefaultLocationMarker(
@@ -279,10 +300,7 @@ class _MapDepositState extends State<MapDeposit>
                   onSelected: (next) => setState(() => _style = next),
                   itemBuilder: (ctx) => [
                     for (final s in _MapStyle.values)
-                      PopupMenuItem(
-                        value: s,
-                        child: Text(_styleLabel(ctx, s)),
-                      ),
+                      PopupMenuItem(value: s, child: Text(_styleLabel(ctx, s))),
                   ],
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -317,7 +335,10 @@ class _MapDepositState extends State<MapDeposit>
               bottom: 10,
               child: _MapGlassPill(
                 child: IconButton(
-                  constraints: const BoxConstraints(minWidth: 42, minHeight: 42),
+                  constraints: const BoxConstraints(
+                    minWidth: 42,
+                    minHeight: 42,
+                  ),
                   padding: EdgeInsets.zero,
                   onPressed: _openExternalNavigation,
                   icon: const Icon(
