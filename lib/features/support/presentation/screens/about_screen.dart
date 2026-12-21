@@ -121,7 +121,7 @@ class AboutScreen extends StatelessWidget {
           icon: AppIcon.privacyPolicy,
           onTap: () => launchUrl(
             Uri.parse("https://aquasteward.netlify.app/#/privacy"),
-            mode: LaunchMode.externalApplication,
+            mode: LaunchMode.inAppWebView,
           ),
         ),
 
